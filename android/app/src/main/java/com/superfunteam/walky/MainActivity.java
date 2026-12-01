@@ -1,10 +1,12 @@
 package com.superfunteam.walky;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -12,13 +14,55 @@ import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.*;
 import java.net.URI;
 
 public class MainActivity extends Activity {
+  private static final int LOCATION_REQUEST = 41;
   private WebView web;
   private AlertDialog connectionDialog;
+  private GeolocationPermissions.Callback pendingLocation;
+  private String pendingLocationOrigin;
+
+  /** Small, harmless hooks for the web app's GPS walk tracker. */
+  private final class WalkyBridge {
+    @JavascriptInterface
+    public void keepAwake(boolean on) {
+      runOnUiThread(
+          () -> {
+            if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+          });
+    }
+  }
+
+  private boolean hasLocationPermission() {
+    return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+            == PackageManager.PERMISSION_GRANTED
+        || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+            == PackageManager.PERMISSION_GRANTED;
+  }
+
+  private static boolean sameOrigin(String a, String b) {
+    try {
+      URI x = new URI(a), y = new URI(b);
+      return x.getScheme() != null
+          && x.getScheme().equalsIgnoreCase(y.getScheme())
+          && x.getHost() != null
+          && x.getHost().equalsIgnoreCase(y.getHost())
+          && x.getPort() == y.getPort();
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  private void answerLocation(boolean allowed) {
+    if (pendingLocation != null) pendingLocation.invoke(pendingLocationOrigin, allowed, false);
+    pendingLocation = null;
+    pendingLocationOrigin = null;
+  }
 
   @Override
   public void onCreate(Bundle b) {
@@ -151,7 +195,40 @@ public class MainActivity extends Activity {
     web.getSettings().setAllowFileAccess(false);
     web.getSettings().setAllowContentAccess(false);
     web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    web.getSettings().setGeolocationEnabled(true);
     String origin = WalkState.prefs(this).getString("url", "");
+    web.addJavascriptInterface(new WalkyBridge(), "WalkyAndroid");
+    web.setWebChromeClient(
+        new WebChromeClient() {
+          @Override
+          public void onGeolocationPermissionsShowPrompt(
+              String requestOrigin, GeolocationPermissions.Callback callback) {
+            // Only the connected Walky service may ask where you are.
+            if (!sameOrigin(requestOrigin, origin)) {
+              callback.invoke(requestOrigin, false, false);
+              return;
+            }
+            if (hasLocationPermission()) {
+              callback.invoke(requestOrigin, true, false);
+              return;
+            }
+            answerLocation(false);
+            pendingLocation = callback;
+            pendingLocationOrigin = requestOrigin;
+            requestPermissions(
+                new String[] {
+                  Manifest.permission.ACCESS_FINE_LOCATION,
+                  Manifest.permission.ACCESS_COARSE_LOCATION
+                },
+                LOCATION_REQUEST);
+          }
+
+          @Override
+          public void onGeolocationPermissionsHidePrompt() {
+            pendingLocation = null;
+            pendingLocationOrigin = null;
+          }
+        });
     web.setWebViewClient(
         new WebViewClient() {
           @Override
@@ -236,6 +313,21 @@ public class MainActivity extends Activity {
   }
 
   @Override
+  public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+    super.onRequestPermissionsResult(requestCode, permissions, results);
+    if (requestCode != LOCATION_REQUEST) return;
+    boolean granted = false;
+    for (int result : results) granted |= result == PackageManager.PERMISSION_GRANTED;
+    answerLocation(granted);
+    if (!granted)
+      Toast.makeText(
+              this,
+              "Walky needs location to map a walk. You can allow it in Settings › Apps › Walky.",
+              Toast.LENGTH_LONG)
+          .show();
+  }
+
+  @Override
   public void onConfigurationChanged(Configuration configuration) {
     super.onConfigurationChanged(configuration);
     if (web != null) web.invalidate();
@@ -259,6 +351,8 @@ public class MainActivity extends Activity {
 
   @Override
   protected void onDestroy() {
+    answerLocation(false);
+    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     if (connectionDialog != null) connectionDialog.dismiss();
     if (web != null) web.destroy();
     super.onDestroy();

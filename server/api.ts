@@ -20,6 +20,13 @@ import {
   completeChallengeItem,
   createChallenge,
 } from './challenges';
+import {
+  deleteTrack,
+  getTrack,
+  listTracks,
+  saveTrack,
+  TRACK_BODY_LIMIT,
+} from './tracks';
 export function createApi(store: Store, cfg: Config) {
   return (request: Request) =>
     handle(async () => {
@@ -71,6 +78,24 @@ export function createApi(store: Store, cfg: Config) {
               method === 'POST',
             ),
           );
+      }
+      if (route === '/api/tracks' && (method === 'GET' || method === 'POST')) {
+        authenticate(request, cfg);
+        if (method === 'GET') return json(await listTracks(store, cfg));
+        sameOrigin(request);
+        const saved = await saveTrack(
+          store,
+          cfg,
+          await body(request, TRACK_BODY_LIMIT),
+        );
+        return json(saved.body, saved.created ? 201 : 200);
+      }
+      const trackRoute = route.match(/^\/api\/tracks\/([^/]+)$/);
+      if (trackRoute && (method === 'GET' || method === 'DELETE')) {
+        authenticate(request, cfg);
+        if (method === 'GET') return json(await getTrack(store, trackRoute[1]));
+        sameOrigin(request);
+        return json(await deleteTrack(store, cfg, trackRoute[1]));
       }
       if (route === '/api/household' && method === 'POST') {
         sameOrigin(request);
