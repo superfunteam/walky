@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Sparkles,
   Flame,
+  Route,
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { dayInZone, summarize, type WalkStatus } from '@/lib/walky/dates';
@@ -26,6 +27,17 @@ import WalkButtonIcon from '@/components/walky/walk-button-icon';
 import Streaker, { RewardCelebration } from '@/components/walky/streaker';
 import { useStreaker } from '@/components/walky/use-streaker';
 import { loadPhysics } from '@/lib/walky/physics';
+import TrackView from '@/components/walky/track-view';
+import {
+  LivePill,
+  LiveSession,
+  ReviewSession,
+} from '@/components/walky/track-session';
+import {
+  useTrackRecorder,
+  useUnits,
+} from '@/components/walky/use-track-recorder';
+import { useTracks } from '@/components/walky/use-tracks';
 const loadPaperChain = () => import('@/components/walky/paper-chain');
 const PaperChain = lazy(loadPaperChain);
 const STARTER_LINKS = 3;
@@ -44,6 +56,12 @@ export default function Home() {
     [pulse, setPulse] = useState(0),
     [demo, setDemo] = useState(0);
   const streaker = useStreaker(connected, status, setStatus, setConnected);
+  const recorder = useTrackRecorder();
+  const disconnect = useCallback(() => setConnected(false), []);
+  const tracks = useTracks(connected, setStatus, disconnect);
+  const [units, toggleUnits] = useUnits();
+  const [sessionOpen, setSessionOpen] = useState(true),
+    [savingTrack, setSavingTrack] = useState(false);
   const live = useRef({ status, connected });
   live.current = { status, connected };
   const locked = useRef(false);
@@ -72,7 +90,9 @@ export default function Home() {
   useEffect(() => {
     refresh();
     const saved = localStorage.getItem('walky-view');
-    if (['button', 'calendar', 'chain', 'streaker'].includes(saved || '')) {
+    if (
+      ['button', 'track', 'calendar', 'chain', 'streaker'].includes(saved || '')
+    ) {
       setView(saved!);
       setChainVisited(saved === 'chain');
     }
@@ -102,6 +122,27 @@ export default function Home() {
     const t = setTimeout(() => setToast(''), 4500);
     return () => clearTimeout(t);
   }, [toast]);
+  const sessionVisible =
+    recorder.phase === 'review' ||
+    (sessionOpen &&
+      (recorder.phase === 'recording' || recorder.phase === 'paused'));
+  useEffect(() => {
+    if (!sessionVisible) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [sessionVisible]);
+  const showView = useCallback((v: string) => {
+    setView(v);
+    localStorage.setItem('walky-view', v);
+    if (v === 'chain') setChainVisited(true);
+  }, []);
+  const startWalk = () => {
+    setSessionOpen(true);
+    recorder.start();
+  };
   const change = useCallback(async (date: string, remove = false) => {
     if (!live.current.connected) {
       setSettings(true);
@@ -239,21 +280,20 @@ export default function Home() {
       </header>
       <Tabs
         value={!connected && view === 'streaker' ? 'button' : view}
-        onValueChange={(v) => {
-          setView(String(v));
-          localStorage.setItem('walky-view', String(v));
-          if (v === 'chain') setChainVisited(true);
-        }}
+        onValueChange={(v) => showView(String(v))}
         className="home-tabs"
       >
         <div className="topline">
           <span className="eyebrow">{dateText.toUpperCase()}</span>
           <TabsList
-            className={`view-switch ${connected ? 'has-streaker' : ''}`}
+            className={`view-switch has-track ${connected ? 'has-streaker' : ''}`}
             aria-label="Home view"
           >
             <TabsTrigger value="button">
               <Footprints size={16} /> Button
+            </TabsTrigger>
+            <TabsTrigger value="track">
+              <Route size={16} /> Track
             </TabsTrigger>
             <TabsTrigger value="calendar">
               <CalendarDays size={16} /> Calendar
@@ -342,7 +382,31 @@ export default function Home() {
                 </button>
               )}
             </p>
+            {recorder.phase === 'idle' && (
+              <button
+                className="track-link"
+                onClick={() => {
+                  showView('track');
+                  startWalk();
+                }}
+              >
+                <Route size={15} /> Or map this walk with GPS
+              </button>
+            )}
           </section>
+        </TabsContent>
+        <TabsContent value="track" keepMounted>
+          <TrackView
+            active={view === 'track'}
+            recorder={recorder}
+            tracks={tracks}
+            units={units}
+            onUnits={toggleUnits}
+            onStart={startWalk}
+            onOpenSession={() => setSessionOpen(true)}
+            connected={connected}
+            onConnect={() => setSettings(true)}
+          />
         </TabsContent>
         <TabsContent value="calendar" keepMounted>
           <CalendarView
@@ -461,6 +525,60 @@ export default function Home() {
         <RewardCelebration
           challenge={streaker.celebration}
           onClose={streaker.dismissCelebration}
+        />
+      )}
+      {(recorder.phase === 'recording' || recorder.phase === 'paused') &&
+        (sessionOpen ? (
+          <LiveSession
+            model={recorder}
+            units={units}
+            onUnits={toggleUnits}
+            onMinimize={() => setSessionOpen(false)}
+          />
+        ) : (
+          <LivePill
+            model={recorder}
+            units={units}
+            onOpen={() => setSessionOpen(true)}
+          />
+        ))}
+      {recorder.phase === 'review' && (
+        <ReviewSession
+          model={recorder}
+          units={units}
+          onUnits={toggleUnits}
+          connected={connected}
+          saving={savingTrack}
+          onSave={() => {
+            const encoded = recorder.result?.encoded;
+            if (!encoded || savingTrack) return;
+            setSavingTrack(true);
+            void tracks
+              .save(encoded)
+              .then(({ shared }) => {
+                recorder.clear();
+                setPulse((n) => n + 1);
+                showView('track');
+                navigator.vibrate?.([35, 40, 35]);
+                setToast(
+                  shared
+                    ? 'Walk saved. Today’s link is in.'
+                    : connected
+                      ? 'Saved on this phone. It’ll sync soon.'
+                      : 'Saved on this phone. Connect to share it.',
+                );
+              })
+              .catch((e: unknown) =>
+                setError(
+                  e instanceof Error ? e.message : 'Could not save this walk.',
+                ),
+              )
+              .finally(() => setSavingTrack(false));
+          }}
+          onLogOnly={() => {
+            recorder.clear();
+            if (!status.walkedToday) void change(status.today).catch(() => {});
+          }}
         />
       )}
       <footer className="bottomline">
