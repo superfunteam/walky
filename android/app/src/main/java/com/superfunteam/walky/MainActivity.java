@@ -21,6 +21,8 @@ import java.net.URI;
 
 public class MainActivity extends Activity {
   private static final int LOCATION_REQUEST = 41;
+  private static final int TRACK_REQUEST = 42;
+  private static final int NOTIFY_REQUEST = 43;
   private WebView web;
   private AlertDialog connectionDialog;
   private static final String DEFAULT_SERVICE = "https://walky.wims.vc";
@@ -40,7 +42,83 @@ public class MainActivity extends Activity {
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
           });
     }
+
+    /** Starts GPS that keeps going with the screen off or another app in front. */
+    @JavascriptInterface
+    public void startTracking() {
+      runOnUiThread(MainActivity.this::startTracking);
+    }
+
+    @JavascriptInterface
+    public void stopTracking() {
+      TrackService.stop(MainActivity.this);
+      TrackBuffer.clear();
+    }
+
+    /** Live figures for the walk-in-progress notification. */
+    @JavascriptInterface
+    public void trackStatus(String distance, double elapsedMs, boolean paused) {
+      String text = distance == null ? "" : distance.replaceAll("[^0-9A-Za-z., ]", "");
+      TrackService.status(
+          MainActivity.this,
+          text.length() > 16 ? text.substring(0, 16) : text,
+          (long) elapsedMs,
+          paused);
+    }
+
+    @JavascriptInterface
+    public boolean isTracking() {
+      return TrackService.running();
+    }
+
+    /** Hands over the fixes collected since the last call: `[[lat,lng,acc,ms,speed],…]`. */
+    @JavascriptInterface
+    public String drainFixes() {
+      return TrackBuffer.drain();
+    }
   }
+
+  /** Tells the page something happened; it asks for the details itself. */
+  private void tellWeb(String event, String detail) {
+    if (web == null) return;
+    web.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('"
+            + event
+            + "',{detail:'"
+            + detail
+            + "'}))",
+        null);
+  }
+
+  private void startTracking() {
+    if (isDestroyed()) return;
+    if (!TrackService.permitted(this)) {
+      requestPermissions(
+          new String[] {
+            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
+          },
+          TRACK_REQUEST);
+      return;
+    }
+    try {
+      TrackService.start(this);
+    } catch (RuntimeException e) {
+      // Android only lets a walk start while Walky is on screen.
+      tellWeb("walky-location", "failed");
+      return;
+    }
+    if (!TrackService.gpsOn(this)) tellWeb("walky-location", "off");
+    // The notification is how you get back to a walk in progress; ask once.
+    if (android.os.Build.VERSION.SDK_INT >= 33
+        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        && !WalkState.prefs(this).getBoolean("askedNotify", false)) {
+      WalkState.prefs(this).edit().putBoolean("askedNotify", true).apply();
+      requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, NOTIFY_REQUEST);
+    }
+  }
+
+  private final Runnable fixListener = () -> tellWeb("walky-fixes", "");
 
   private boolean hasLocationPermission() {
     return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -239,6 +317,7 @@ public class MainActivity extends Activity {
     web.getSettings().setGeolocationEnabled(true);
     String origin = WalkState.prefs(this).getString("url", "");
     web.addJavascriptInterface(new WalkyBridge(), "WalkyAndroid");
+    TrackService.onFix = fixListener;
     web.setWebChromeClient(
         new WebChromeClient() {
           @Override
@@ -378,6 +457,12 @@ public class MainActivity extends Activity {
   @Override
   public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
     super.onRequestPermissionsResult(requestCode, permissions, results);
+    if (requestCode == TRACK_REQUEST) {
+      // Precise location is what makes a route; "approximate" alone cannot map one.
+      if (TrackService.permitted(this)) startTracking();
+      else tellWeb("walky-location", "denied");
+      return;
+    }
     if (requestCode != LOCATION_REQUEST) return;
     boolean granted = false;
     for (int result : results) granted |= result == PackageManager.PERMISSION_GRANTED;
@@ -419,6 +504,7 @@ public class MainActivity extends Activity {
   @Override
   protected void onDestroy() {
     answerLocation(false);
+    if (TrackService.onFix == fixListener) TrackService.onFix = null;
     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     if (connectionDialog != null) connectionDialog.dismiss();
     if (web != null) web.destroy();

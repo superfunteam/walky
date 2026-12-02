@@ -18,28 +18,29 @@ const Privacy = () => (
       <li>The dates you log a walk.</li>
       <li>The deals, checklist items and rewards you write in Streaker.</li>
       <li>
-        If you choose to map a walk and save it: the route (location points
-        with times), plus its distance, duration and laps.
+        If you choose to map a walk and save it: the route (location points with
+        times), plus its distance, duration and laps.
       </li>
     </ul>
     <h2>What we don’t collect</h2>
     <ul>
       <li>No email address, phone number or password.</li>
       <li>
-        No location unless you start a mapped walk, and never in the
-        background.
+        No location unless you start a mapped walk, and none once you finish it.
       </li>
       <li>No step counts or health data.</li>
       <li>No advertising, analytics trackers or third-party cookies.</li>
     </ul>
     <h2>Mapped walks and location</h2>
     <p>
-      Mapping a walk is optional. Walky asks for location access the first
-      time, and reads your position only while a walk is recording with Walky
-      open. Until you save, the recording stays on your device. When you save,
-      the route is stored in your Walky and anyone holding your link can see
-      it. Routes often begin and end at home, which is one more reason to keep
-      your link private.
+      Mapping a walk is optional. Walky asks for location access the first time,
+      and reads your position only while a walk is recording. In the Android app
+      a walk keeps recording with your phone locked or another app in front, and
+      a notification stays visible the whole time; it stops when you finish or
+      discard the walk. Until you save, the recording stays on your device. When
+      you save, the route is stored in your Walky and anyone holding your link
+      can see it. Routes often begin and end at home, which is one more reason
+      to keep your link private.
     </p>
     <p>
       You can delete any mapped walk from its page; the day stays checked on
@@ -74,15 +75,16 @@ const Privacy = () => (
     </p>
     <h2>Sharing</h2>
     <p>
-      We do not sell or share your data. It is stored with our hosting
-      provider in order to run the service. The only other party involved is
-      the map imagery provider described above.
+      We do not sell or share your data. It is stored with our hosting provider
+      in order to run the service. The only other party involved is the map
+      imagery provider described above.
     </p>
     <h2>Children</h2>
     <p>Walky is meant for adults and is not directed at children under 13.</p>
     <h2>Contact</h2>
     <p>
-      Questions or requests: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+      Questions or requests:{' '}
+      <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
     </p>
   </>
 );
@@ -117,19 +119,19 @@ const Terms = () => (
       We work to keep Walky running, but it may change, pause or end, and data
       can be lost. Export a copy if your history matters to you. Walky is not
       medical or fitness advice, and distances, paces and laps are estimates.
-      Watch where you are going, not the screen. To the extent the law allows, Walky is
-      provided without warranties and we are not liable for losses from using
-      it.
+      Watch where you are going, not the screen. To the extent the law allows,
+      Walky is provided without warranties and we are not liable for losses from
+      using it.
     </p>
     <h2>Ending</h2>
     <p>
-      You can delete your Walky at any time. We may remove Walkys that abuse
-      the service.
+      You can delete your Walky at any time. We may remove Walkys that abuse the
+      service.
     </p>
     <h2>Changes</h2>
     <p>
-      If these terms change, the date above changes with them. Continuing to
-      use Walky means you accept the update.
+      If these terms change, the date above changes with them. Continuing to use
+      Walky means you accept the update.
     </p>
     <h2>Contact</h2>
     <p>

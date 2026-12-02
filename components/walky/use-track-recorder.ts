@@ -7,12 +7,14 @@ import {
   newTrackId,
   TrackRecorder,
   type EncodedTrack,
+  type Fix,
   type Lap,
   type Pause,
   type RecordedTrack,
   type TrackAnalysis,
 } from '@/lib/walky/track';
-import type { Units } from '@/lib/walky/track-format';
+import { formatDistance, type Units } from '@/lib/walky/track-format';
+import { parseNativeFixes } from '@/lib/walky/native-fixes';
 
 const LIVE_KEY = 'walky-track-live';
 const UNITS_KEY = 'walky-units';
@@ -51,9 +53,29 @@ type Saved = {
   track: EncodedTrack;
 };
 
-type AndroidBridge = { keepAwake?: (on: boolean) => void };
+type AndroidBridge = {
+  keepAwake?: (on: boolean) => void;
+  startTracking?: () => void;
+  stopTracking?: () => void;
+  isTracking?: () => boolean;
+  drainFixes?: () => string;
+  trackStatus?: (distance: string, elapsedMs: number, paused: boolean) => void;
+};
 const android = () =>
   (window as Window & { WalkyAndroid?: AndroidBridge }).WalkyAndroid;
+/**
+ * The Android app (0.6+) records GPS itself, so a walk keeps mapping with the
+ * screen off or another app in front. Browsers cannot do that.
+ */
+const nativeTracker = () => {
+  if (typeof window === 'undefined') return null;
+  const a = android();
+  return a?.startTracking && a.stopTracking && a.drainFixes
+    ? (a as Required<AndroidBridge>)
+    : null;
+};
+/** True when walks keep recording in the background on this device. */
+export const tracksInBackground = () => !!nativeTracker();
 
 export function elapsedNow(live: LiveTrack, now: number) {
   return activeMs(live.startedAt, live.pausedAt ?? now, live.pauses);
@@ -137,6 +159,8 @@ export function useTrackRecorder() {
   const version = useRef(0);
   const lastSave = useRef(0);
   const hiddenAt = useRef<number | null>(null);
+  const nativeOn = useRef(false);
+  const shown = useRef('');
   const [phase, setPhase] = useState<TrackPhase>('idle');
   const [live, setLive] = useState<LiveTrack | null>(null);
   const [position, setPosition] = useState<{
@@ -183,13 +207,62 @@ export function useTrackRecorder() {
     setLive(toLive(rec.current, version.current, Date.now()));
   }, []);
 
+  const takeFix = useCallback((fix: Fix, now: number) => {
+    const r = rec.current;
+    if (!r || phaseRef.current !== 'recording') return false;
+    const outcome = r.addFix(fix);
+    if (!outcome.accepted) return false;
+    // A lap found while catching up on an old batch is not news any more.
+    if (outcome.lap && now - fix.time < 15_000) {
+      setLapToast(outcome.lap);
+      navigator.vibrate?.([70, 60, 70, 60, 160]);
+    }
+    return true;
+  }, []);
+
+  /** Collects what the Android app recorded since we last asked. */
+  const drain = useCallback(() => {
+    const native = nativeTracker();
+    if (!native) return;
+    const now = Date.now();
+    let fixes: Fix[] = [];
+    try {
+      fixes = parseNativeFixes(native.drainFixes(), now);
+    } catch {
+      return;
+    }
+    const last = fixes[fixes.length - 1];
+    if (!last) return;
+    let changed = false;
+    for (const fix of fixes) changed = takeFix(fix, now) || changed;
+    setPosition({ lat: last.lat, lng: last.lng, accuracy: last.accuracy });
+    setGps({
+      accuracy: last.accuracy,
+      at: last.time,
+      error: '',
+      denied: false,
+    });
+    if (!changed) return;
+    publish();
+    persist('recording');
+  }, [persist, publish, takeFix]);
+
   const stopWatch = useCallback(() => {
+    // Always, not only when we started it: a restored walk may find it running.
+    nativeTracker()?.stopTracking();
+    nativeOn.current = false;
     if (watchId.current !== null)
       navigator.geolocation?.clearWatch(watchId.current);
     watchId.current = null;
   }, []);
 
   const startWatch = useCallback(() => {
+    const native = nativeTracker();
+    if (native) {
+      nativeOn.current = true;
+      native.startTracking();
+      return;
+    }
     if (watchId.current !== null) return;
     if (!('geolocation' in navigator)) {
       setGps((g) => ({
@@ -212,16 +285,9 @@ export function useTrackRecorder() {
         };
         setPosition({ lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy });
         setGps({ accuracy: fix.accuracy, at: now, error: '', denied: false });
-        const r = rec.current;
-        if (!r || phaseRef.current !== 'recording') return;
-        const outcome = r.addFix(fix);
-        if (!outcome.accepted) return;
+        if (!takeFix(fix, now)) return;
         publish();
         persist('recording');
-        if (outcome.lap) {
-          setLapToast(outcome.lap);
-          navigator.vibrate?.([70, 60, 70, 60, 160]);
-        }
       },
       (error) => {
         const denied = error.code === error.PERMISSION_DENIED;
@@ -236,7 +302,7 @@ export function useTrackRecorder() {
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
     );
-  }, [persist, publish, stopWatch]);
+  }, [persist, publish, stopWatch, takeFix]);
 
   const start = useCallback(() => {
     const now = Date.now();
@@ -249,19 +315,23 @@ export function useTrackRecorder() {
     setGps({ accuracy: null, at: null, error: '', denied: false });
     setPhase('recording');
     phaseRef.current = 'recording';
+    shown.current = '';
     publish();
     persist('recording', true);
     startWatch();
   }, [persist, publish, startWatch]);
 
   const pause = useCallback(() => {
+    drain();
     rec.current?.pause(Date.now());
     setPhase('paused');
     publish();
     persist('paused', true);
-  }, [persist, publish]);
+  }, [drain, persist, publish]);
 
   const resume = useCallback(() => {
+    // Whatever arrived during the pause is not part of the walk.
+    drain();
     rec.current?.resume(Date.now());
     setNotice('');
     setPhase('recording');
@@ -269,11 +339,12 @@ export function useTrackRecorder() {
     publish();
     persist('recording', true);
     startWatch();
-  }, [persist, publish, startWatch]);
+  }, [drain, persist, publish, startWatch]);
 
   const finish = useCallback(() => {
     const r = rec.current;
     if (!r) return;
+    drain();
     const now = Date.now();
     stopWatch();
     const track = r.finish(id.current, now);
@@ -293,7 +364,7 @@ export function useTrackRecorder() {
     } catch {
       /* ignore */
     }
-  }, [publish, stopWatch]);
+  }, [drain, publish, stopWatch]);
 
   /** Back from the review screen: the time in between counts as a pause. */
   const keepGoing = useCallback(() => {
@@ -350,6 +421,15 @@ export function useTrackRecorder() {
     if (saved.phase === 'review') {
       setResult(review(r.finish(saved.track.id, saved.track.endedAt)));
       setPhase('review');
+    } else if (saved.phase === 'recording' && nativeTracker()?.isTracking?.()) {
+      // The Android app kept recording while the page was gone: carry on.
+      nativeOn.current = true;
+      setPhase('recording');
+      phaseRef.current = 'recording';
+      version.current = 1;
+      setLive(toLive(r, 1, Date.now()));
+      drain();
+      return;
     } else {
       r.pausedAt =
         saved.phase === 'paused' ? saved.track.endedAt : saved.savedAt;
@@ -360,11 +440,44 @@ export function useTrackRecorder() {
     }
     version.current = 1;
     setLive(toLive(r, 1, Date.now()));
-  }, []);
+  }, [drain]);
+
+  // The Android app says when it has new fixes, and we catch up on return.
+  useEffect(() => {
+    if (!nativeTracker()) return;
+    const onLocation = (event: Event) => {
+      const what = (event as CustomEvent<string>).detail;
+      const denied = what === 'denied';
+      if (denied || what === 'failed') {
+        nativeOn.current = false;
+      }
+      setGps((g) => ({
+        ...g,
+        denied,
+        error: denied
+          ? 'Walky needs precise location to map a walk. Allow it in Settings › Apps › Walky › Permissions, then try again.'
+          : what === 'off'
+            ? 'Location is switched off on this phone. Turn it on to map your walk.'
+            : 'Could not start GPS. Open Walky and try again.',
+      }));
+    };
+    const onVisible = () => {
+      if (!document.hidden) drain();
+    };
+    window.addEventListener('walky-fixes', drain);
+    window.addEventListener('walky-location', onLocation);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('walky-fixes', drain);
+      window.removeEventListener('walky-location', onLocation);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [drain]);
 
   // Keep the screen awake while recording: phones pause GPS for sleeping pages.
+  // The Android app records in the background instead, so the screen can sleep.
   useEffect(() => {
-    if (phase !== 'recording') return;
+    if (phase !== 'recording' || nativeTracker()) return;
     let lock: WakeLockSentinel | null = null;
     let cancelled = false;
     const acquire = async () => {
@@ -398,6 +511,25 @@ export function useTrackRecorder() {
       android()?.keepAwake?.(false);
     };
   }, [phase]);
+
+  // Live distance and time for the Android walk-in-progress notification.
+  useEffect(() => {
+    const native = nativeTracker();
+    if (!native?.trackStatus || !live) return;
+    if (phase !== 'recording' && phase !== 'paused') return;
+    let units: Units = 'mi';
+    try {
+      if (localStorage.getItem(UNITS_KEY) === 'km') units = 'km';
+    } catch {
+      /* miles */
+    }
+    const d = formatDistance(live.distance, units);
+    const text = `${d.value} ${d.unit}`;
+    const key = `${text}|${phase}|${live.pauses.length}`;
+    if (key === shown.current) return;
+    shown.current = key;
+    native.trackStatus(text, elapsedNow(live, Date.now()), phase === 'paused');
+  }, [live, phase]);
 
   // Refresh pace and "last point" age even when standing still.
   useEffect(() => {
