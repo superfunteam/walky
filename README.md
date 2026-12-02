@@ -39,7 +39,7 @@ Open **Track** (or tap **Or map this walk with GPS** under the big button) and c
 - **Saving** shares the map with both phones and checks off that day on the shared calendar (and the chain, streaks and challenges with it). Deleting a map later keeps the day checked.
 - **Offline or not connected:** walks save on the phone first and sync automatically once connected. Recent walks show a route thumbnail, distance, time and laps, with this week, this month and all-time mapped distance on top.
 
-Keep Walky open while you walk. The screen stays awake while recording (Screen Wake Lock in browsers, a native flag in the Android app), because phones pause GPS for sleeping or background web pages. If you do switch apps, the gap is drawn as a straight line and Walky says so. A walk in progress survives a reload or a closed app and comes back paused.
+In the Android app a walk keeps recording with the phone locked or another app in front: a small foreground service collects GPS between Start and Finish and shows a notification with live distance and time. In a browser, keep Walky open instead: the screen stays awake while recording (Screen Wake Lock), because phones pause GPS for sleeping or background web pages, and a gap is drawn as a straight line. A walk in progress survives a reload or a closed app and comes back paused.
 
 GPS points go through an accuracy gate (worse than ±40 m is ignored), speed-based spike rejection, light Kalman smoothing and a minimum step, so standing still does not add distance. Routes are stored compactly as polyline-encoded points (about 10 bytes each).
 
@@ -122,7 +122,7 @@ Download the APK from [GitHub Releases](https://github.com/superfunteam/walky/re
 
 1. Open Walky. It shows the same start screen as the website: start a new Walky, or paste the link your partner sent.
 2. Already using Walky in a browser? Copy your link from **Settings → Invite / add a device** and paste it on the start screen or under **App options → Connection**.
-3. The first mapped walk in **Track** asks for location access. Walky keeps the screen on while recording; use the pocket lock instead of the power button.
+3. The first mapped walk in **Track** asks for precise location access ("While using the app" is enough) and, on Android 13+, permission to show the walk-in-progress notification. Recording continues with the phone locked or another app in front; the notification stays up until you finish.
 4. At the bottom, open **App options** and choose **Add small WALK button** (1×1) or **Add large stats widget** (3×2, resizable). Both are also listed in your launcher’s widget picker. **Connection** is in the same menu.
 
 The small widget is a solid green button with a white walking icon and **WALK** label. Tap once to log today. Its icon becomes a clock while queued and a check after confirmation. It always logs the current local day when tapped, even if Android has not refreshed yesterday’s checkmark yet; repeated taps count once. The large widget adds your shared current streak, walks this Monday–Sunday week, and total walk days. Tap its wordmark to open the full app. Both widgets update together. Existing large widgets stay in place when upgrading.

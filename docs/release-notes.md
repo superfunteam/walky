@@ -1,3 +1,14 @@
+Walky 0.6.0 — walks keep mapping in your pocket.
+
+- **Background tracking.** Start a walk, lock your phone or switch apps, and Walky keeps recording the whole route. The screen no longer has to stay on.
+- A **Mapping your walk** notification shows while a walk is recording, with live distance and time. Tap it to come back. It goes away when you finish or discard the walk.
+- Location is still only used between **Start** and **Finish**. "While using the app" permission is enough; Walky never asks for "all the time".
+- If the map looks sparse on a long walk, check that battery saver is not restricting Walky (Settings › Apps › Walky › Battery).
+
+Install `walky.apk` over your current version to keep your connection, widgets and queued walks.
+
+---
+
 Walky 0.5.0 — a Walky for every couple.
 
 - **Start in ten seconds.** Open the app or site, type both your names, and tap **Start our Walky**. No email, no password.

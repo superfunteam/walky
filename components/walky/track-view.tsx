@@ -23,7 +23,10 @@ import {
   type Units,
 } from '@/lib/walky/track-format';
 import RouteThumb from './route-thumb';
-import type { TrackRecorderModel } from './use-track-recorder';
+import {
+  tracksInBackground,
+  type TrackRecorderModel,
+} from './use-track-recorder';
 import type { TracksModel } from './use-tracks';
 import WalkSummary, { loadTrackMap } from './walk-summary';
 
@@ -267,8 +270,10 @@ export default function TrackView({
                 </button>
               )}
               <p>
-                Keeps the screen awake while you walk. Saving it checks off
-                today, too.
+                {tracksInBackground()
+                  ? 'Keeps mapping with your phone in your pocket.'
+                  : 'Keeps the screen awake while you walk.'}{' '}
+                Saving it checks off today, too.
               </p>
             </div>
           </div>

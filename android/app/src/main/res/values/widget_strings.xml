@@ -12,4 +12,8 @@
   <string name="widget_week">WEEK</string>
   <string name="widget_total">TOTAL</string>
   <string name="widget_unknown">—</string>
+  <string name="track_channel">Walk in progress</string>
+  <string name="track_title">Mapping your walk</string>
+  <string name="track_paused">Walk paused</string>
+  <string name="track_text">Tap to open your walk.</string>
 </resources>
