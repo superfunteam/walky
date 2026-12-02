@@ -23,6 +23,10 @@ public class MainActivity extends Activity {
   private static final int LOCATION_REQUEST = 41;
   private WebView web;
   private AlertDialog connectionDialog;
+  private static final String DEFAULT_SERVICE = "https://walky.wims.vc";
+  // True once the stored code has been written to the WebView, so an empty cookie
+  // really means "signed out on the web" and not "not restored yet".
+  private boolean sessionReady;
   private GeolocationPermissions.Callback pendingLocation;
   private String pendingLocationOrigin;
 
@@ -73,8 +77,31 @@ public class MainActivity extends Activity {
       finish();
       return;
     }
-    if (WalkState.configured(this)) showApp();
-    else setup();
+    // A fresh install opens the web app directly: starting or joining a Walky
+    // happens there, and the native side follows the resulting session.
+    if (WalkState.prefs(this).getString("url", "").isEmpty())
+      WalkState.prefs(this).edit().putString("url", DEFAULT_SERVICE).apply();
+    showApp(false);
+  }
+
+  /** Follows whatever the web app did: sign-up, join, new link, sign-out or delete. */
+  private void followWebSession() {
+    if (!sessionReady || web == null) return;
+    String origin = WalkState.prefs(this).getString("url", "");
+    String cookie = Invite.fromCookies(CookieManager.getInstance().getCookie(origin));
+    boolean hadQueued = !WalkState.pending(this).isEmpty();
+    if (!WalkState.adoptSession(this, cookie)) return;
+    if (hadQueued && WalkState.pending(this).isEmpty())
+      Toast.makeText(
+              this,
+              "A walk waiting to sync was not saved. Add it on the calendar if you need it.",
+              Toast.LENGTH_LONG)
+          .show();
+    WalkWidget.updateAll(this);
+    if (WalkState.configured(this)) {
+      WalkSync.periodic(this);
+      WalkSync.enqueue(this);
+    }
   }
 
   private int dp(int n) {
@@ -91,43 +118,53 @@ public class MainActivity extends Activity {
     layout.setPadding(dp(24), dp(28), dp(24), dp(28));
     layout.setBackgroundColor(Color.rgb(251, 252, 248));
     TextView title = new TextView(this);
-    title.setText(editing ? "Your connection" : "walky ✳\nSmall steps, together.");
-    title.setTextSize(editing ? 24 : 30);
+    title.setText("Your connection");
+    title.setTextSize(24);
     title.setTextColor(Color.rgb(23, 62, 50));
     layout.addView(title);
     TextView description = new TextView(this);
     description.setText(
-        editing
-            ? "Your shared calendar, on both phones."
-            : "Connect once, then log walks with one tap from your home screen.");
+        "Paste the Walky link your partner sent to use their calendar on this phone.");
     description.setTextSize(16);
     description.setPadding(0, dp(18), 0, dp(24));
     layout.addView(description);
     EditText url = new EditText(this);
-    url.setHint("https://walky.wims.vc");
+    url.setHint(DEFAULT_SERVICE);
+    url.setVisibility(android.view.View.GONE);
     url.setContentDescription("Service address");
     url.setInputType(17);
-    url.setText(p.getString("url", "https://walky.wims.vc"));
+    url.setText(p.getString("url", DEFAULT_SERVICE));
     url.setSingleLine(true);
-    layout.addView(url);
     EditText code = new EditText(this);
-    code.setHint("Shared connection code");
-    code.setContentDescription("Shared connection code");
+    code.setHint("Paste your Walky link");
+    code.setContentDescription("Your Walky link");
     code.setInputType(129);
     code.setSingleLine(true);
     code.setText(p.getString("token", ""));
     layout.addView(code);
+    layout.addView(url);
     Button save = new Button(this);
-    save.setText(editing ? "Save connection" : "Connect our calendar");
+    save.setText("Save connection");
     save.setAllCaps(false);
     layout.addView(save);
+    TextView advanced = new TextView(this);
+    advanced.setText("Advanced: service address");
+    advanced.setTextSize(13);
+    advanced.setTextColor(Color.rgb(94, 114, 100));
+    advanced.setPadding(0, dp(14), 0, dp(6));
+    advanced.setOnClickListener(
+        v -> {
+          url.setVisibility(android.view.View.VISIBLE);
+          advanced.setVisibility(android.view.View.GONE);
+        });
+    layout.addView(advanced);
     TextView error = new TextView(this);
     error.setTextColor(Color.rgb(170, 70, 30));
     layout.addView(error);
     save.setOnClickListener(
         v -> {
           String address = url.getText().toString().trim().replaceAll("/+$", ""),
-              token = code.getText().toString().trim();
+              token = Invite.code(code.getText().toString());
           try {
             URI uri = new URI(address);
             if (!"https".equals(uri.getScheme())
@@ -136,10 +173,13 @@ public class MainActivity extends Activity {
                 || uri.getQuery() != null
                 || uri.getFragment() != null
                 || !(uri.getPath() == null || uri.getPath().isEmpty())) throw new Exception();
-            if (token.length() < 32) throw new Exception();
+            if (token.isEmpty()) throw new Exception();
             boolean changed =
                 !address.equals(p.getString("url", "")) || !token.equals(p.getString("token", ""));
-            if (!WalkState.pending(this).isEmpty() && changed) {
+            boolean otherWalky =
+                !address.equals(p.getString("url", ""))
+                    || !Invite.space(token).equals(Invite.space(p.getString("token", "")));
+            if (!WalkState.pending(this).isEmpty() && changed && otherWalky) {
               error.setText("Sync pending walks before switching your connection.");
               return;
             }
@@ -158,9 +198,9 @@ public class MainActivity extends Activity {
             WalkSync.periodic(this);
             WalkSync.enqueue(this);
             if (connectionDialog != null) connectionDialog.dismiss();
-            if (!editing || changed) showApp();
+            if (!editing || changed) showApp(true);
           } catch (Exception e) {
-            error.setText("Enter an HTTPS service address and the full connection code.");
+            error.setText("Paste the full link your partner sent.");
           }
         });
     ScrollView scroll = new ScrollView(this);
@@ -179,7 +219,8 @@ public class MainActivity extends Activity {
     } else setContentView(scroll);
   }
 
-  private void showApp() {
+  private void showApp(boolean useStoredCode) {
+    sessionReady = false;
     if (web != null) {
       ((ViewGroup) web.getParent()).removeView(web);
       web.destroy();
@@ -244,6 +285,11 @@ public class MainActivity extends Activity {
           }
 
           @Override
+          public void onPageFinished(WebView w, String url) {
+            followWebSession();
+          }
+
+          @Override
           public void onReceivedError(WebView w, WebResourceRequest request, WebResourceError e) {
             if (request.isForMainFrame())
               Toast.makeText(
@@ -291,14 +337,31 @@ public class MainActivity extends Activity {
     setContentView(root);
     CookieManager cookies = CookieManager.getInstance();
     cookies.setAcceptCookie(true);
-    String token = android.net.Uri.encode(WalkState.prefs(this).getString("token", ""));
+    String stored = WalkState.prefs(this).getString("token", "");
+    String current = Invite.fromCookies(cookies.getCookie(origin));
     WebView target = web;
+    Runnable load =
+        () -> {
+          if (web != target || isDestroyed()) return;
+          sessionReady = true;
+          followWebSession();
+          target.loadUrl(origin + "/");
+        };
+    // The web session wins when it exists. The stored code is written only when the
+    // connection screen just changed it, when the cookie is missing (upgrade from an
+    // older version), or to renew the same code's expiry.
+    if (stored.isEmpty() || !(useStoredCode || current.isEmpty() || current.equals(stored))) {
+      load.run();
+      return;
+    }
     cookies.setCookie(
         origin,
-        "walky=" + token + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000",
+        "walky="
+            + android.net.Uri.encode(stored)
+            + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000",
         ok -> {
           cookies.flush();
-          if (web == target && !isDestroyed()) target.loadUrl(origin + "/");
+          load.run();
         });
   }
 
@@ -335,6 +398,9 @@ public class MainActivity extends Activity {
 
   @Override
   protected void onPause() {
+    // Sign-up and sign-out do not navigate, so catch them before leaving the app.
+    followWebSession();
+    CookieManager.getInstance().flush();
     if (web != null) web.onPause();
     super.onPause();
   }
@@ -343,6 +409,7 @@ public class MainActivity extends Activity {
   protected void onResume() {
     super.onResume();
     if (web != null) web.onResume();
+    followWebSession();
     if (WalkState.configured(this)) {
       WalkWidget.updateAll(this);
       WalkSync.enqueue(this);

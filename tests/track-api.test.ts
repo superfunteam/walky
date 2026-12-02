@@ -56,7 +56,10 @@ function lapsWalk(start: number, laps = 2): EncodedTrack {
 
 void test('saving a mapped walk stores it privately and checks off that day', async () => {
   const store = new MemoryStore(),
-    api = createApi(store, cfg);
+    api = createApi(store, {
+      WALKY_TOKEN: cfg.token,
+      WALKY_TIMEZONE: cfg.timezone,
+    });
   // 5:30 pm Central on Nov 30, 2026, which is already Dec 1 in UTC.
   const start = Date.UTC(2026, 11, 1, 23, 30) - 86_400_000;
   const track = lapsWalk(start);
@@ -105,7 +108,10 @@ void test('saving a mapped walk stores it privately and checks off that day', as
 
 void test('tracks reject junk, future walks and oversized bodies', async () => {
   const store = new MemoryStore(),
-    api = createApi(store, cfg);
+    api = createApi(store, {
+      WALKY_TOKEN: cfg.token,
+      WALKY_TIMEZONE: cfg.timezone,
+    });
   const good = lapsWalk(Date.UTC(2026, 11, 1, 18));
   for (const bad of [
     {},
@@ -141,7 +147,10 @@ void test('tracks reject junk, future walks and oversized bodies', async () => {
 
 void test('walk totals split this week and this month in household time', async () => {
   const store = new MemoryStore(),
-    api = createApi(store, cfg);
+    api = createApi(store, {
+      WALKY_TOKEN: cfg.token,
+      WALKY_TIMEZONE: cfg.timezone,
+    });
   // Dec 1 2026 is a Tuesday. Late Sunday night Central is already Monday UTC.
   for (const start of [
     Date.UTC(2026, 11, 1, 14),

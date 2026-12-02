@@ -2,26 +2,19 @@
 
 One couple. One daily yes. **https://walky.wims.vc**
 
-A Netlify-hosted web app and service, plus a small Android APK with a native one-tap widget. A big button, a GPS **Track** view that maps walks and counts laps, an editable monthly calendar, an interactive Three.js paper chain, and a private Streaker challenge view share the same data. No individual scores or accounts, and GPS only runs while you are mapping a walk.
+Walky is a hosted shared walk tracker for couples: a big button, a GPS **Track** view that maps walks and counts laps automatically, an editable monthly calendar, an interactive Three.js paper chain, and private Streaker deals, all sharing one count. There is also a small Android app with one-tap home screen widgets. No distance goals, individual scores, email addresses, or passwords. Location is used only while you choose to map a walk.
 
-## Netlify setup
+## How a couple starts
 
-1. Import `superfunteam/walky` into Netlify. `netlify.toml` sets `npm run build`, `dist`, and `netlify/functions` automatically.
-2. Add `walky.wims.vc` under **Domain management** and apply the DNS records Netlify provides. HTTPS must be active before configuring Android.
-3. Add the following **Functions-scoped** environment variables in Netlify. Redeploy after changing them.
+1. One of you opens the site, types both first names, and taps **Start our Walky**. The time zone is detected and can be changed.
+2. Walky shows **Send {partner} their link**: share it, copy it, or show a QR code.
+3. Your partner opens the link and taps **Join our Walky**. Both phones now share one calendar.
 
-| Variable | Value |
-| --- | --- |
-| `WALKY_TOKEN` | A private shared connection code, at least 32 characters. Generate with `openssl rand -hex 32`. |
-| `WALKY_TIMEZONE` | `America/Chicago` (default). This calendar is intended for Central time, matching the reminder. |
-| `CLARK` | Clark's phone, preferably `+1` followed by 10 digits; no punctuation. |
-| `ANGIE` | Angie's phone, same format. |
-| `TEXBELT` or `TEXTBELT` | Your Textbelt API key. Either spelling works; `TEXBELT` takes precedence if both are set. |
-| `SMS_ENABLED` | `true`; set `false` to pause reminder texts. |
+There are no accounts. The private link (`https://walky.wims.vc/join#…`) is the key to a couple's Walky, and both partners are equal owners. The code sits in the URL fragment, so it is never sent to the server in a page request or shown in link previews; joining needs an explicit tap. Only a hash of the code is stored, which means a lost link cannot be recovered by anyone, including the operator.
 
-No external database setup is required. Site-wide Netlify Blobs stores one record per walk date with strong consistency. Conditional creation makes repeated taps and concurrent requests count once. Deploy previews use a separate namespace and never send scheduled texts.
+**Settings** holds everything else: invite or add a device, edit names and time zone, the Android app, advanced shortcut links, and **Your data** (download everything as JSON, sign out on this device, get a new link, delete our Walky). Getting a new link signs out every other device and replaces all shortcut links; walks and deals stay. Deleting erases the couple's names, walks, and deals immediately.
 
-Open the site, choose **Settings**, and enter `WALKY_TOKEN` once on each phone. It is held in an HttpOnly cookie in the web app. Settings includes the partner connection code and scoped integration URLs. Rotating `WALKY_TOKEN` invalidates all sessions and derived integration keys; walk history stays intact.
+Each couple's data is isolated under its own storage prefix. Every link and endpoint below is per couple; copy yours from **Settings → Advanced**.
 
 ## Voice / Home / NFC endpoint
 
@@ -31,9 +24,9 @@ You handle the Google Home action. It only needs to call:
 GET https://walky.wims.vc/api/log?key=YOUR_LOG_KEY
 ```
 
-Copy the complete URL from **Settings → Log today's walk**. `POST` to the same URL also works. The key is restricted to logging **today**; it cannot delete walks or edit past days. Repeated requests are idempotent. The returned JSON contains `walkedToday`, `streak`, `total`, and the calendar.
+Copy the complete URL from **Settings → Advanced → Log today’s walk**. `POST` to the same URL also works. The key is restricted to logging **today**; it cannot delete walks or edit past days. Repeated requests are idempotent. The returned JSON contains `walkedToday`, `streak`, `total`, and the calendar.
 
-This URL deliberately changes state on GET so simple shortcuts and NFC readers can call it. Anyone opening it, including a link previewer, can log that day's walk. Keep it private and don't paste it into services that prefetch links.
+This URL deliberately changes state on GET so simple shortcuts and NFC readers can call it. Without the `key`, a signed-in browser can only log from Walky's own pages; other sites cannot trigger it. Anyone opening it, including a link previewer, can log that day's walk. Keep it private and don't paste it into services that prefetch links.
 
 ## Track: mapped walks and laps
 
@@ -73,14 +66,14 @@ TRMNL renders a large WE DID / NOT YET status, streak, weekly dots, and total. T
 
 ## Streaker & rewards
 
-Connected browsers get a **Streaker** tab. Choose **A new deal**, name the reward, and pick:
+Every couple gets a **Streaker** tab. Choose **A new deal**, name the reward, and pick:
 
 - **Daily streak:** 1–365 consecutive walking days, beginning today. Today's existing walk counts; earlier walks do not. Missing a day resets the current run. Completing the target unlocks the reward even if you later miss a day.
 - **Walk checklist:** 1–30 named walks, such as Mall walk, Lakeside park after dark, and three separate Any walk entries. Checking an item also logs today on the shared calendar. Multiple checklist walks on the same day still make one daily calendar check-in. Unchecking an item leaves the day's walk in place.
 
 Both phones share progress. Finishing a challenge opens a celebration with confetti; each browser can enjoy it once. **Collect our reward** keeps the completed deal in your history. Removing a challenge preserves calendar walks. Correcting a qualifying walk or checklist item can relock an uncollected reward; collected rewards stay collected. The app supports up to 20 uncollected challenges at once.
 
-Challenge data is server-authorized and hidden without the connection code. Existing calendar and logging keys cannot read rewards. No reward text is saved in localStorage; only celebration acknowledgments are stored there.
+Challenge data is server-authorized and hidden without the couple's link. Existing calendar and logging keys cannot read rewards. No reward text is saved in localStorage; only celebration acknowledgments are stored there.
 
 Copy **Settings → Next reward feed** for a separately scoped read-only URL:
 
@@ -103,7 +96,7 @@ Creation accepts `{ "kind": "streak", "reward": "A week off dishes", "target": 7
 
 ## MCP
 
-Streamable HTTP at `https://walky.wims.vc/mcp`, authenticated with `Authorization: Bearer WALKY_TOKEN`.
+Streamable HTTP at `https://walky.wims.vc/mcp`, authenticated with `Authorization: Bearer <connection code>`. The connection code is shown under **Settings → Advanced** and is the same secret as your link.
 
 - `walk_status`: read current status and history.
 - `log_walk`: idempotently record today.
@@ -111,7 +104,9 @@ Streamable HTTP at `https://walky.wims.vc/mcp`, authenticated with `Authorizatio
 
 The official MCP TypeScript SDK handles protocol negotiation and request validation. Compatible clients must support custom Bearer authentication (there is no OAuth discovery flow). The browser also feature-detects the experimental WebMCP API and exposes the same three actions, each requiring a connected session.
 
-## 4 pm roast texts
+## 4 pm roast texts (original household only)
+
+Public couples do not receive texts. This section describes the reminder that remains for the household configured through `WALKY_TOKEN`.
 
 `netlify/functions/walk-reminder.ts` runs at **21:00 and 22:00 UTC**, checking that the local time is **16:00 America/Chicago**. That means one daily check at 4 pm Central, including daylight saving changes. If you literally want fixed CST year-round, change the reminder time zone to `Etc/GMT+6` and schedule only 22:00 UTC.
 
@@ -125,9 +120,9 @@ Schedules run on published Netlify deployments, not your local preview. No phone
 
 Download the APK from [GitHub Releases](https://github.com/superfunteam/walky/releases). Android 8.0+ is supported.
 
-1. Open Walky. The service address defaults to `https://walky.wims.vc`.
-2. Enter the same `WALKY_TOKEN` connection code.
-3. The first mapped walk in **Track** asks for location access. Walky keeps the screen on while recording; use the pocket lock instead of the power button, because Android pauses GPS for apps in the background.
+1. Open Walky. It shows the same start screen as the website: start a new Walky, or paste the link your partner sent.
+2. Already using Walky in a browser? Copy your link from **Settings → Invite / add a device** and paste it on the start screen or under **App options → Connection**.
+3. The first mapped walk in **Track** asks for location access. Walky keeps the screen on while recording; use the pocket lock instead of the power button.
 4. At the bottom, open **App options** and choose **Add small WALK button** (1×1) or **Add large stats widget** (3×2, resizable). Both are also listed in your launcher’s widget picker. **Connection** is in the same menu.
 
 The small widget is a solid green button with a white walking icon and **WALK** label. Tap once to log today. Its icon becomes a clock while queued and a check after confirmation. It always logs the current local day when tapped, even if Android has not refreshed yesterday’s checkmark yet; repeated taps count once. The large widget adds your shared current streak, walks this Monday–Sunday week, and total walk days. Tap its wordmark to open the full app. Both widgets update together. Existing large widgets stay in place when upgrading.
@@ -136,7 +131,7 @@ Stats use cached, confirmed dates and recalculate for the current local day when
 
 The orange asterisk launcher icon has separate adaptive background/foreground layers and an Android 13+ monochrome layer. The artwork stays inside the 66dp safe circle of the 108dp foreground, so launcher masks can crop the background without clipping the asterisk. A vector fallback covers legacy icon consumers. The browser favicon uses the same mark.
 
-Opening Connection keeps the current page alive. Saving the same settings does not reload it; changing the service or connection code reconnects. Rotation and screen-size changes resize the WebView without recreating it.
+The app follows the web session: starting, joining, getting a new link, signing out, or deleting inside the app updates the widgets to match. Walks queued offline are kept across a new link and dropped if you switch to a different Walky. Opening an invite link in the phone's browser does not open the app; paste the link into the app instead. Opening Connection keeps the current page alive. Saving the same settings does not reload it; changing the link reconnects. The service address is under **Advanced** on that screen. Rotation and screen-size changes resize the WebView without recreating it.
 
 The native widget uses WorkManager to queue offline taps with the **original local date**, retry when connected, and refresh status periodically. A queued walk is explicitly marked pending; it isn't reported as server-saved before sync. The app wraps the web views in a hardened HTTPS-only WebView. It does not cache the entire web app offline. The widget's shared status may lag until its next background refresh; Android can defer background work.
 
@@ -155,7 +150,7 @@ The initial release signing key is stored locally outside the repository in `~/.
 
 ```sh
 cp .env.example .env
-# Set WALKY_TOKEN. Leave phone numbers/key empty; set SMS_ENABLED=false.
+# Everything is optional locally. Leave phone numbers/key empty; set SMS_ENABLED=false.
 npm ci
 npm run dev
 npm test
@@ -164,13 +159,39 @@ npm run build
 
 The Netlify Vite plugin emulates Functions and Blobs locally at `http://localhost:3000`. Local data lives under ignored `.netlify/`. The paper chain starts with three free links and adds one per logged walk. Starter links do not count as walks or affect streaks or reminders. **Try a sample chain** is an explicitly labelled visual playground and never logs walks. The preferred home view and opaque celebration acknowledgments use localStorage.
 
-API checks cover authentication, scoped keys, future/invalid dates, idempotency, undo, Central time, reminder deduplication/failures, private challenge access, streak resets, checklist retries, and reward collection. Android lint and compilation verify packaging; a physical device is still needed to verify launcher behavior and background timing. The paper rendering uses thin flat ribbon geometry, grain, rough materials, alternating linked bodies, joint constraints, drag impulses, and a folding animation. It is a lightweight visual paper approximation with rigid-body dynamics and surface flex, not a full sheet-material simulation. Only the latest visible links are drawn when the history grows; all walk days remain stored.
+API checks cover couple sign-up and validation, isolation between couples, join by link, new links, export, deletion, sign-up limits, the original household, authentication, scoped keys, future/invalid dates, idempotency, undo, Central time, reminder deduplication/failures, private challenge access, streak resets, checklist retries, and reward collection. Android lint and compilation verify packaging; a physical device is still needed to verify launcher behavior and background timing. The paper rendering uses thin flat ribbon geometry, grain, rough materials, alternating linked bodies, joint constraints, drag impulses, and a folding animation. It is a lightweight visual paper approximation with rigid-body dynamics and surface flex, not a full sheet-material simulation. Only the latest visible links are drawn when the history grows; all walk days remain stored.
 
 The camera frames the current chain closely. Pinch inside the scene to zoom from 65% to 300%, or use the +/− buttons; tap the percentage to reset. Mac trackpad pinches and Ctrl+wheel also zoom the scene. Normal scrolling and browser zoom outside the scene retain their usual behavior.
 
 Tap **Enable tilt** on a phone and grant motion access if prompted. The first sensor reading calibrates a comfortable holding position, and rotating between portrait and landscape recalibrates. Tilting changes the chain's gravity with smoothing. On Macs, the same control enables pointer tilt over the scene. Missing or denied sensors fall back to dragging and Breeze. Motion is opt-in for each scene visit, and reduced-motion settings reduce its strength. Sensor permissions, null data, cancellation, pinch limits, and axis changes have automated coverage; physical-phone motion and native trackpad pinch still need device testing.
 
 The home navigation stays in a single row on phones. Visited views remain mounted, preserving the calendar month, challenge drafts, and chain zoom. Scene modules warm during idle time; the chain's animation loop stops while its tab or document is hidden, and resumes without simulating the time spent away. Paper folding updates reusable GPU buffers instead of allocating new geometry on every frame. Mobile rendering uses a lower pixel ratio and shadow-map size.
+
+## Operator notes
+
+Walky runs on Netlify Functions and Netlify Blobs with no external database.
+
+1. Import the repository into Netlify. `netlify.toml` sets `npm run build`, `dist`, and `netlify/functions` automatically.
+2. Add the domain under **Domain management** and enable HTTPS.
+3. Optional **Functions-scoped** environment variables (redeploy after changing them):
+
+| Variable | Value |
+| --- | --- |
+| `WALKY_SIGNUPS` | `off` closes sign-up with a friendly message. Existing couples are unaffected. |
+| `WALKY_MAX_SIGNUPS_PER_DAY` | Daily ceiling on new couples across the whole site. Default `500`. |
+| `WALKY_TOKEN` | The original household's connection code (at least 32 characters). Keeps that household working exactly as before; see below. Leave unset on a fresh install. |
+| `WALKY_TIMEZONE` | Time zone of the original household. Default `America/Chicago`. |
+| `CLARK`, `ANGIE` | Phone numbers for the original household's reminder texts, `+1` followed by 10 digits. |
+| `TEXBELT` or `TEXTBELT` | Textbelt API key for those texts. `TEXBELT` takes precedence if both are set. |
+| `SMS_ENABLED` | `false` pauses reminder texts. |
+
+**Sign-up limits.** One visitor (by a salted, hourly-rotating hash of the network address) can start 5 Walkys per hour; one IPv6 /64 network counts as one visitor. Counters live in Blobs under `signup-ip/` and `signup-day/`, are cleared the following day as new couples sign up, and can be deleted at any time. The limits are approximate under simultaneous bursts.
+
+**Storage layout.** `couple/<id>` holds a couple's names and time zone; `couple-key/<id>` holds hashes of its code and scoped keys. They are separate so an edit can never overwrite credentials. Walks, deals, and joined-device markers live under `c/<id>/` (`c/<id>/walk/2026-12-01`, `c/<id>/challenge/...`). Deleting a Walky removes all of that and leaves an empty `couple-gone/<id>` marker so a request already in flight cannot restore it. Deploy previews use a separate store and never send scheduled texts.
+
+**The original household.** When `WALKY_TOKEN` is set, a request presenting that code (or the scoped keys derived from it) reads and writes the original unprefixed keys (`walk/...`, `challenge/...`). Nothing was migrated, so existing phones, widgets, TRMNL, and shortcut links keep working. It cannot be renamed, rotated, or deleted from the app; rotate it by changing `WALKY_TOKEN`. Daily reminder texts exist only for this household; public couples never receive texts and their Settings has no reminder section.
+
+**Before a wider launch.** Review the draft copy and contact address in `components/walky/legal.tsx`, confirm the licence of `public/walk.svg`, and check your Netlify plan's Functions and Blobs limits.
 
 ## A few easy ideas
 

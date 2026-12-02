@@ -78,7 +78,10 @@ test('concurrent duplicate walk logs count once and preserve first timestamp', a
 });
 test('API authentication, scope isolation, date validation, undo and cookie connection', async () => {
   const store = new MemoryStore(),
-    api = createApi(store, cfg),
+    api = createApi(store, {
+      WALKY_TOKEN: cfg.token,
+      WALKY_TIMEZONE: cfg.timezone,
+    }),
     k = keys(cfg.token);
   assert.equal(
     (await api(req('/api/status', 'GET', undefined, 'wrong'))).status,

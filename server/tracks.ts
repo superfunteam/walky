@@ -144,3 +144,18 @@ export async function deleteTrack(
   for (const key of await store.list(statPrefix(id))) await store.remove(key);
   return { deleted: id, totals: await totals(store, cfg, now) };
 }
+
+/** Every mapped walk with its full route, for "Download our data". */
+export async function exportTracks(store: Store) {
+  const ids = (await store.list('track/'))
+    .map((key) => key.slice(6))
+    .filter(validTrackId)
+    .sort();
+  const records: TrackRecord[] = [];
+  for (let i = 0; i < ids.length; i += 20)
+    for (const record of await Promise.all(
+      ids.slice(i, i + 20).map((id) => store.get<TrackRecord>(recordKey(id))),
+    ))
+      if (record) records.push(record);
+  return records;
+}
