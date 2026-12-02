@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /$
+Allow: /privacy
+Allow: /terms
+Disallow: /join
+Disallow: /api/
+Disallow: /mcp

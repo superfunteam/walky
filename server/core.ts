@@ -10,21 +10,6 @@ export class ApiError extends Error {
   }
 }
 export type Config = { token: string; timezone: string };
-export function config(): Config {
-  const token = process.env.WALKY_TOKEN || '';
-  if (token.length < 32)
-    throw new ApiError(
-      503,
-      'Set WALKY_TOKEN in Netlify to a private connection code of at least 32 characters.',
-    );
-  const timezone = process.env.WALKY_TIMEZONE || 'America/Chicago';
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: timezone }).format();
-  } catch {
-    throw new ApiError(503, 'WALKY_TIMEZONE must be a valid IANA time zone.');
-  }
-  return { token, timezone };
-}
 export const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 export const keys = (token: string) => ({
@@ -32,7 +17,7 @@ export const keys = (token: string) => ({
   log: 'l_' + hash(token + ':log'),
   reward: 'rw_' + hash(token + ':reward'),
 });
-const equal = (a: string, b: string) =>
+export const equal = (a: string, b: string) =>
   timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
 export const json = (
   data: unknown,
@@ -81,20 +66,6 @@ export function getToken(request: Request) {
   } catch {
     return '';
   }
-}
-export function authenticate(
-  request: Request,
-  cfg: Config,
-  scope: 'owner' | 'read' | 'log' | 'reward' = 'owner',
-) {
-  const token = getToken(request),
-    derived = keys(cfg.token);
-  if (!token) throw new ApiError(401, 'Connect your shared calendar first.');
-  if (equal(token, cfg.token)) return 'owner';
-  if (scope === 'read' && equal(token, derived.read)) return 'read';
-  if (scope === 'log' && equal(token, derived.log)) return 'log';
-  if (scope === 'reward' && equal(token, derived.reward)) return 'reward';
-  throw new ApiError(403, 'That connection code cannot perform this action.');
 }
 export function sameOrigin(request: Request) {
   const origin = request.headers.get('Origin');

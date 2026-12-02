@@ -1,3 +1,16 @@
+Walky 0.4.0 — a Walky for every couple.
+
+- **Start in ten seconds.** Open the app or site, type both your names, and tap **Start our Walky**. No email, no password.
+- **Join by link.** Send your partner their link or show them the QR code. They tap **Join our Walky** and you share one calendar.
+- The Android app now opens straight to that same start screen and follows whatever you do there: starting, joining, getting a new link, signing out. Widgets update to match.
+- **App options → Connection** accepts a pasted Walky link. The service address moved under **Advanced**.
+- Settings gained names and time zone, **Download our data**, **Get a new link**, and **Delete our Walky**.
+- Each couple's calendar, chain, and Streaker deals are private to their link.
+
+Install `walky.apk` over your current version to keep your connection, widgets, and queued walks. Existing connections keep working unchanged.
+
+---
+
 Walky 0.3.0 — a little button, a bigger picture.
 
 - New **1×1 WALK button**: solid green, white walking icon, and WALK label. One tap logs today.

@@ -204,7 +204,10 @@ void test('challenge creation validates limits and a retried request creates onl
 
 void test('private challenge and next-reward routes reject anonymous, calendar-read, and log-only access', async () => {
   const store = new MemoryStore(),
-    api = createApi(store, cfg),
+    api = createApi(store, {
+      WALKY_TOKEN: cfg.token,
+      WALKY_TIMEZONE: cfg.timezone,
+    }),
     scopes = keys(cfg.token);
   const request = (
     path: string,

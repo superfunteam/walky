@@ -38,14 +38,15 @@ public class WalkSync extends Worker {
                 .build());
   }
 
-  private JSONObject request(String path, String method, JSONObject body) throws Exception {
+  private JSONObject request(String token, String path, String method, JSONObject body)
+      throws Exception {
     var p = WalkState.prefs(getApplicationContext());
     var conn = (HttpURLConnection) new URL(p.getString("url", "") + path).openConnection();
     conn.setConnectTimeout(12000);
     conn.setReadTimeout(12000);
     conn.setInstanceFollowRedirects(false);
     conn.setRequestMethod(method);
-    conn.setRequestProperty("Authorization", "Bearer " + p.getString("token", ""));
+    conn.setRequestProperty("Authorization", "Bearer " + token);
     try {
       if (body != null) {
         conn.setDoOutput(true);
@@ -75,12 +76,17 @@ public class WalkSync extends Worker {
   public Result doWork() {
     Context c = getApplicationContext();
     if (!WalkState.configured(c)) return Result.failure();
+    // One connection for the whole run: if the app switches Walkys meanwhile,
+    // stop rather than send the rest to the new one.
+    final String token = WalkState.prefs(c).getString("token", "");
     try {
       for (String date : WalkState.pending(c)) {
-        request("/api/walks", "POST", new JSONObject().put("date", date));
+        if (!token.equals(WalkState.prefs(c).getString("token", ""))) return Result.success();
+        request(token, "/api/walks", "POST", new JSONObject().put("date", date));
         WalkState.dequeue(c, date);
       }
-      JSONObject s = request("/api/status", "GET", null);
+      JSONObject s = request(token, "/api/status", "GET", null);
+      if (!token.equals(WalkState.prefs(c).getString("token", ""))) return Result.success();
       var dates = s.getJSONArray("dates");
       var confirmed = new HashSet<String>();
       for (int i = 0; i < dates.length(); i++) confirmed.add(dates.getString(i));
@@ -97,6 +103,7 @@ public class WalkSync extends Worker {
       WalkWidget.updateAll(c);
       return Result.success();
     } catch (SecurityException e) {
+      if (!token.equals(WalkState.prefs(c).getString("token", ""))) return Result.success();
       WalkState.prefs(c).edit().putString("error", "Open app to reconnect").apply();
       WalkWidget.updateAll(c);
       return Result.failure();

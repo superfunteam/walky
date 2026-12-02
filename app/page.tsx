@@ -21,7 +21,12 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { dayInZone, summarize, type WalkStatus } from '@/lib/walky/dates';
 import CalendarView from '@/components/walky/calendar-view';
-import Settings from '@/components/walky/settings';
+import Settings, { type SettingsData } from '@/components/walky/settings';
+import Welcome, {
+  browserZone,
+  SIGNED_IN_HINT,
+} from '@/components/walky/welcome';
+import InviteCard from '@/components/walky/invite';
 import WalkButtonIcon from '@/components/walky/walk-button-icon';
 import Streaker, { RewardCelebration } from '@/components/walky/streaker';
 import { useStreaker } from '@/components/walky/use-streaker';
@@ -29,8 +34,11 @@ import { loadPhysics } from '@/lib/walky/physics';
 const loadPaperChain = () => import('@/components/walky/paper-chain');
 const PaperChain = lazy(loadPaperChain);
 const STARTER_LINKS = 3;
-const EMPTY = () =>
-  summarize([], dayInZone('America/Chicago'), 'America/Chicago');
+const EMPTY = () => {
+  const zone = browserZone();
+  return summarize([], dayInZone(zone), zone);
+};
+const INVITE_HIDDEN = 'walky-invite-dismissed';
 export default function Home() {
   const [status, setStatus] = useState<WalkStatus>(EMPTY),
     [connected, setConnected] = useState(false),
@@ -42,7 +50,27 @@ export default function Home() {
     [view, setView] = useState('button'),
     [chainVisited, setChainVisited] = useState(false),
     [pulse, setPulse] = useState(0),
-    [demo, setDemo] = useState(0);
+    [demo, setDemo] = useState(0),
+    [account, setAccount] = useState<SettingsData | null>(null),
+    [inviteHidden, setInviteHidden] = useState('');
+  // Whether this browser was in a Walky last time: decides what to show
+  // while the first check is in flight, so nothing flashes.
+  const [expectApp] = useState(() => {
+    try {
+      return localStorage.getItem(SIGNED_IN_HINT) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    if (loading) return;
+    try {
+      if (connected) localStorage.setItem(SIGNED_IN_HINT, '1');
+      else if (!error) localStorage.removeItem(SIGNED_IN_HINT);
+    } catch {
+      /* Storage is optional. */
+    }
+  }, [loading, connected, error]);
   const streaker = useStreaker(connected, status, setStatus, setConnected);
   const live = useRef({ status, connected });
   live.current = { status, connected };
@@ -52,7 +80,10 @@ export default function Home() {
       const r = await fetch('/api/status');
       const data = await r.json();
       if (r.status === 401 || r.status === 403) {
+        // Signed out is not an error: clear any earlier one so the start
+        // screen can show.
         setConnected(false);
+        setError('');
         return;
       }
       if (!r.ok) throw new Error(data.error);
@@ -69,8 +100,24 @@ export default function Home() {
       setLoading(false);
     }
   }, []);
+  const loadAccount = useCallback(async () => {
+    try {
+      const r = await fetch('/api/settings', { cache: 'no-store' });
+      if (r.ok) setAccount(await r.json());
+    } catch {
+      /* The names and invite are extras; the calendar works without them. */
+    }
+  }, []);
+  useEffect(() => {
+    if (connected) void loadAccount();
+    else setAccount(null);
+  }, [connected, loadAccount]);
+  useEffect(() => {
+    if (settings && connected) void loadAccount();
+  }, [settings, connected, loadAccount]);
   useEffect(() => {
     refresh();
+    setInviteHidden(localStorage.getItem(INVITE_HIDDEN) || '');
     const saved = localStorage.getItem('walky-view');
     if (['button', 'calendar', 'chain', 'streaker'].includes(saved || '')) {
       setView(saved!);
@@ -103,10 +150,7 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [toast]);
   const change = useCallback(async (date: string, remove = false) => {
-    if (!live.current.connected) {
-      setSettings(true);
-      throw new Error('Connect your calendar first.');
-    }
+    if (!live.current.connected) throw new Error('Start or join a Walky first.');
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
@@ -138,10 +182,7 @@ export default function Home() {
     }
   }, []);
   const log = () => {
-    if (!connected) {
-      setSettings(true);
-      return;
-    }
+    if (!connected) return;
     if (!status.walkedToday) void change(status.today).catch(() => {});
   };
   useEffect(() => {
@@ -220,6 +261,32 @@ export default function Home() {
     { weekday: 'long', month: 'long', day: 'numeric' },
   );
   const chainLinks = STARTER_LINKS + status.total;
+  const couple = account?.couple;
+  const showInvite =
+    !!account &&
+    !!couple &&
+    !couple.legacy &&
+    couple.joinedDevices < 2 &&
+    inviteHidden !== couple.id;
+  if (loading && !expectApp)
+    return (
+      <main className="walky-app" aria-busy="true">
+        <header className="masthead">
+          <a className="wordmark" href="/" aria-label="Walky home">
+            walky<span>✳</span>
+          </a>
+        </header>
+      </main>
+    );
+  if (!loading && !connected && !error)
+    return (
+      <Welcome
+        onStarted={() => {
+          setLoading(true);
+          void refresh();
+        }}
+      />
+    );
   return (
     <main className="walky-app">
       <header className="masthead">
@@ -227,7 +294,8 @@ export default function Home() {
           walky<span>✳</span>
         </a>
         <span className="household">
-          <Heart size={15} /> Just the two of us
+          <Heart size={15} />{' '}
+          {couple ? `${couple.names[0]} & ${couple.names[1]}` : 'Just the two of us'}
         </span>
         <button
           className="icon-button"
@@ -334,14 +402,20 @@ export default function Home() {
                   </b>{' '}
                   in a row. Keep your little thing going.
                 </>
-              ) : connected ? (
-                'Your next little tradition starts here.'
               ) : (
-                <button onClick={() => setSettings(true)}>
-                  Connect your shared calendar ↗
-                </button>
+                'Your next little tradition starts here.'
               )}
             </p>
+            {showInvite && (
+              <InviteCard
+                code={account.connectionCode}
+                partner={couple.names[1]}
+                onDismiss={() => {
+                  localStorage.setItem(INVITE_HIDDEN, couple.id);
+                  setInviteHidden(couple.id);
+                }}
+              />
+            )}
           </section>
         </TabsContent>
         <TabsContent value="calendar" keepMounted>
@@ -471,23 +545,20 @@ export default function Home() {
             : 'Your shared daily walk tracker.'}
         </span>
         <span>
+          <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> ·
           Small steps, together. <Heart size={14} />
         </span>
       </footer>
       <Settings
         open={settings}
         onOpenChange={setSettings}
-        connected={connected}
-        onConnect={async (token) => {
-          const r = await fetch('/api/household', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token }),
-          });
-          const d = await r.json();
-          if (!r.ok) throw new Error(d.error);
-          await refresh();
-          setToast('Together at last. Your calendar is connected.');
+        data={account}
+        onChanged={async () => {
+          await Promise.all([loadAccount(), refresh()]);
+        }}
+        onSignedOut={() => {
+          setAccount(null);
+          setConnected(false);
         }}
       />
       {toast && (

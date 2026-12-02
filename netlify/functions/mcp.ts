@@ -2,15 +2,14 @@ import type { Config, Context } from '@netlify/functions';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
-  authenticate,
   body,
-  config as appConfig,
   handle,
   json,
   logWalk,
   sameOrigin,
   status,
 } from '../../server/core';
+import { resolve } from '../../server/couples';
 import { blobStore } from '../../server/store';
 import { challengeFeed } from '../../server/challenges';
 export default (request: Request, context: Context) =>
@@ -20,10 +19,13 @@ export default (request: Request, context: Context) =>
         Allow: 'POST',
       });
     sameOrigin(request);
-    const cfg = appConfig();
-    authenticate(request, cfg);
+    const { cfg, store } = await resolve(
+      request,
+      blobStore(context.deploy.context),
+      'owner',
+      process.env,
+    );
     const parsedBody = await body(request);
-    const store = blobStore(context.deploy.context);
     const server = new McpServer({ name: 'walky', version: '0.1.0' });
     server.registerTool(
       'next_reward',
@@ -48,7 +50,7 @@ export default (request: Request, context: Context) =>
       'walk_status',
       {
         description:
-          'Get the shared household walking status, streak, and dates.',
+          'Get the couple’s shared walking status, streak, and dates.',
         inputSchema: {},
         annotations: { readOnlyHint: true },
       },
@@ -62,7 +64,7 @@ export default (request: Request, context: Context) =>
       'log_walk',
       {
         description:
-          'Record that we walked today in our household time zone. Repeated calls count once.',
+          'Record that we walked today in the couple’s time zone. Repeated calls count once.',
         inputSchema: {},
         annotations: {
           readOnlyHint: false,

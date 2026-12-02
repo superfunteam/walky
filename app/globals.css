@@ -1526,3 +1526,810 @@ h1 {
     padding: 20px 0;
   }
 }
+
+/* Public release: landing, sign-up, join, invite, legal */
+.ghost-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  color: #254f3b;
+  border: 1px solid #c9d3be;
+  border-radius: 100px;
+  padding: 11px 18px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.ghost-button:hover {
+  background: #f0f3ec;
+}
+.ghost-button:disabled {
+  opacity: 0.6;
+}
+.ghost-button.is-danger {
+  color: #a6431f;
+  border-color: #e6bfae;
+}
+.primary-button.is-danger {
+  background: #b04a25;
+  border-color: #b04a25;
+}
+.name-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.name-row .field-label,
+.zone-row .field-label,
+.settings-section .field-label,
+.confirm-box .field-label {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+select.text-input {
+  appearance: auto;
+}
+.zone-line {
+  font-size: 13px;
+  color: #6c7d70;
+  line-height: 1.6;
+}
+.zone-line b {
+  color: #2c5441;
+  font-weight: 600;
+}
+.welcome-legal,
+.legal-links {
+  font-size: 12px;
+  color: #7b8873;
+}
+.welcome-legal a,
+.legal-links a,
+.bottomline a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.invite-card {
+  position: relative;
+  width: min(100%, 460px);
+  margin: 26px auto 0;
+  padding: 20px 22px;
+  text-align: left;
+  background: #fff8e9;
+  border: 1px solid #f0dfb8;
+  border-radius: 18px;
+  display: grid;
+  gap: 10px;
+}
+.invite-card.is-compact {
+  margin: 12px 0 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  width: 100%;
+}
+.invite-card strong {
+  font-size: 16px;
+  font-weight: 650;
+  padding-right: 30px;
+}
+.invite-card p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #6b6a4e;
+}
+.invite-actions,
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.invite-actions button {
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.invite-note {
+  font-size: 12px !important;
+  color: #8a8a6c !important;
+}
+.invite-dismiss {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #8a7f55;
+}
+.invite-qr {
+  width: 190px;
+  height: 190px;
+  border-radius: 12px;
+  border: 1px solid #e7e0c6;
+}
+.join-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 18px;
+  padding: 70px 0;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.join-card h1 {
+  font-size: clamp(30px, 5vw, 46px);
+  font-weight: 780;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.join-card p {
+  color: #5e7264;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.join-heart {
+  color: var(--orange);
+}
+.join-card .primary-button {
+  padding: 16px 30px;
+  font-size: 16px;
+}
+.legal {
+  flex: 1;
+  max-width: 680px;
+  padding: 56px 0 72px;
+}
+.legal h1 {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.legal h2 {
+  font-size: 18px;
+  font-weight: 650;
+  margin: 30px 0 8px;
+}
+.legal p,
+.legal li {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #48604f;
+}
+.legal ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+.legal a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.legal-updated {
+  color: #839081 !important;
+  font-size: 13px !important;
+  margin: 8px 0 22px;
+}
+.settings-section .name-row {
+  margin: 12px 0;
+}
+.settings-section form > .ghost-button,
+form.settings-section > .ghost-button {
+  margin-top: 14px;
+}
+details.settings-section > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+details.settings-section > summary::-webkit-details-marker {
+  display: none;
+}
+details.settings-section > summary::after {
+  content: '+';
+  margin-left: auto;
+  font-weight: 400;
+  color: #7b8873;
+}
+details.settings-section[open] > summary::after {
+  content: '–';
+}
+details.settings-section > p {
+  margin-top: 10px;
+}
+.data-actions {
+  margin-top: 12px;
+}
+.confirm-box {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #edc2af;
+  background: #fff6ef;
+  border-radius: 14px;
+  display: grid;
+  gap: 10px;
+}
+.confirm-box p {
+  color: #8a4a2c !important;
+}
+.legal-links {
+  margin-top: 18px;
+}
+@media (max-width: 420px) {
+  .name-row {
+    grid-template-columns: 1fr;
+  }
+}
+.text-input,
+.copy-row input {
+  color: var(--foreground);
+}
+.copy-row input {
+  color: #596d4c;
+}
+
+/* Landing page */
+.lp {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+  grid-template-areas:
+    'head card'
+    'tiles card';
+  column-gap: 56px;
+  row-gap: 34px;
+  align-items: center;
+  padding: 48px 0 40px;
+}
+.lp-head {
+  grid-area: head;
+  align-self: end;
+}
+.lp-head h1 {
+  font-size: clamp(44px, 6.2vw, 84px);
+  line-height: 0.95;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+}
+.lp-head p {
+  margin-top: 18px;
+  font-size: 19px;
+  color: #55695b;
+}
+.lp-card {
+  grid-area: card;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 30px;
+  display: grid;
+  gap: 16px;
+}
+.lp-card h2 {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.lp-card-sub {
+  color: #6c7d70;
+  font-size: 14px;
+  margin-top: -10px;
+}
+.lp-card > .primary-button {
+  padding: 16px 22px;
+  font-size: 16px;
+}
+.lp-join {
+  border-top: 1px solid var(--border);
+  padding: 22px 0;
+  font-size: 14px;
+  color: #6c7d70;
+}
+.lp-join form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 560px;
+}
+.lp-join form .text-input {
+  flex: 1;
+  min-width: 0;
+}
+.lp-join form .error-text {
+  flex-basis: 100%;
+}
+.lp-tiles {
+  --loop: 6s;
+  grid-area: tiles;
+  align-self: start;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr 1fr;
+  grid-template-areas:
+    'tap week week streak'
+    'tap chain chain deal';
+  gap: 12px;
+}
+.lp-tile {
+  border-radius: 22px;
+  padding: 18px;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  overflow: hidden;
+}
+.lp-tile p {
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 550;
+}
+
+/* One tap: the button presses itself, then both partners get a check. */
+.lp-tap {
+  grid-area: tap;
+  background: var(--foreground);
+  color: #e9f1e4;
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  gap: 18px;
+}
+.lp-btn {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--orange);
+  box-shadow: 0 8px 0 #d9602c;
+  animation: lp-press var(--loop) infinite;
+}
+.lp-btn > * {
+  grid-area: 1 / 1;
+}
+.lp-btn-walk {
+  display: grid;
+  animation: lp-walk-icon var(--loop) infinite;
+}
+.lp-btn-walk svg {
+  width: 62px;
+  height: 62px;
+}
+.lp-btn-check {
+  opacity: 0;
+  animation: lp-check-icon var(--loop) infinite;
+}
+.lp-pair {
+  display: flex;
+  gap: 10px;
+}
+.lp-pair span {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #2c5441;
+  font-size: 14px;
+  font-weight: 700;
+}
+.lp-pair i {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #7bd08f;
+  border: 2px solid var(--foreground);
+  transform: scale(0);
+  animation: lp-badge var(--loop) infinite;
+}
+.lp-pair span + span i {
+  animation-delay: 0.25s;
+}
+@keyframes lp-press {
+  0%,
+  22% {
+    transform: none;
+    background: var(--orange);
+    box-shadow: 0 8px 0 #d9602c;
+  }
+  27% {
+    transform: translateY(7px);
+    background: var(--orange);
+    box-shadow: 0 1px 0 #d9602c;
+  }
+  33%,
+  90% {
+    transform: none;
+    background: #3b8a5c;
+    box-shadow: 0 8px 0 #2a6846;
+  }
+  96%,
+  100% {
+    transform: none;
+    background: var(--orange);
+    box-shadow: 0 8px 0 #d9602c;
+  }
+}
+@keyframes lp-walk-icon {
+  0%,
+  27% {
+    opacity: 1;
+    transform: none;
+  }
+  32%,
+  92% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  97%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lp-check-icon {
+  0%,
+  28% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  40%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  95%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes lp-badge {
+  0%,
+  36% {
+    transform: scale(0);
+  }
+  41% {
+    transform: scale(1.35);
+  }
+  45%,
+  90% {
+    transform: scale(1);
+  }
+  95%,
+  100% {
+    transform: scale(0);
+  }
+}
+
+/* Tracking: the week fills in day by day. */
+.lp-week {
+  grid-area: week;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+.lp-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.lp-days span {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7b8873;
+}
+.lp-days b {
+  width: 100%;
+  max-width: 30px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #edf0e9;
+  color: transparent;
+  animation: lp-day var(--loop) infinite;
+  animation-delay: calc(var(--i) * 0.42s);
+}
+@keyframes lp-day {
+  0%,
+  6% {
+    background: #edf0e9;
+    color: transparent;
+    transform: none;
+  }
+  10% {
+    background: #3b8a5c;
+    color: #fff;
+    transform: scale(1.25);
+  }
+  14%,
+  52% {
+    background: #3b8a5c;
+    color: #fff;
+    transform: none;
+  }
+  58%,
+  100% {
+    background: #edf0e9;
+    color: transparent;
+    transform: none;
+  }
+}
+
+/* Streak: a flame and a counter that climbs to a week. */
+.lp-streak {
+  grid-area: streak;
+  background: var(--yellow);
+}
+.lp-streak-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lp-flame {
+  color: #e2571c;
+  fill: #ff9a4d;
+  transform-origin: 50% 90%;
+  animation: lp-flicker 0.9s ease-in-out infinite alternate;
+}
+.lp-reel {
+  height: 1em;
+  overflow: hidden;
+  font-size: 50px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.lp-reel > span {
+  display: grid;
+  animation: lp-count var(--loop) steps(7, jump-none) infinite;
+}
+.lp-reel b {
+  height: 1em;
+  font-weight: inherit;
+}
+@keyframes lp-flicker {
+  from {
+    transform: scale(0.94) rotate(-4deg);
+  }
+  to {
+    transform: scale(1.08) rotate(3deg);
+  }
+}
+@keyframes lp-count {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-6em);
+  }
+}
+
+/* Paper chain: it sways, and a new link drops on. */
+.lp-chain {
+  grid-area: chain;
+  background: #edf0e9;
+}
+.lp-links {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  transform-origin: 0 50%;
+  animation: lp-sway 3s ease-in-out infinite alternate;
+}
+.lp-links i {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 34px;
+  margin-right: -16px;
+  border: 8px solid var(--orange);
+  border-radius: 20px;
+}
+.lp-links i:nth-child(even) {
+  width: 30px;
+  height: 40px;
+  border-color: #3b8a5c;
+}
+.lp-links i:nth-child(3n) {
+  border-color: #e3c93a;
+}
+.lp-links i:nth-child(5) {
+  border-color: #2e7f8c;
+}
+.lp-links i:last-child {
+  border-color: var(--orange);
+  animation: lp-link var(--loop) cubic-bezier(0.3, 1.5, 0.5, 1) infinite;
+}
+@keyframes lp-sway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2deg);
+  }
+}
+@keyframes lp-link {
+  0%,
+  30% {
+    opacity: 0;
+    transform: translateY(-34px) rotate(-50deg);
+  }
+  42%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Deals: the bar fills and the reward unlocks. */
+.lp-deal {
+  grid-area: deal;
+  background: #ffe6d8;
+}
+.lp-deal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lp-gift {
+  color: #c9501b;
+  animation: lp-gift var(--loop) infinite;
+}
+.lp-deal-state {
+  display: grid;
+  font-size: 13px;
+  font-weight: 700;
+  color: #8f3a12;
+}
+.lp-deal-state b {
+  grid-area: 1 / 1;
+  text-align: right;
+  animation: lp-swap-out var(--loop) infinite;
+}
+.lp-deal-state b + b {
+  animation-name: lp-swap-in;
+}
+.lp-bar {
+  height: 10px;
+  border-radius: 10px;
+  background: #ffffffb0;
+  overflow: hidden;
+}
+.lp-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--orange);
+  transform-origin: 0 50%;
+  animation: lp-fill var(--loop) infinite;
+}
+@keyframes lp-fill {
+  0%,
+  15% {
+    transform: scaleX(0.714);
+  }
+  30% {
+    transform: scaleX(0.857);
+  }
+  45%,
+  92% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0.714);
+  }
+}
+@keyframes lp-gift {
+  0%,
+  45%,
+  70%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.3) rotate(-12deg);
+  }
+  56% {
+    transform: scale(1.3) rotate(12deg);
+  }
+  62% {
+    transform: scale(1.15) rotate(-6deg);
+  }
+}
+@keyframes lp-swap-out {
+  0%,
+  44% {
+    opacity: 1;
+  }
+  48%,
+  92% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes lp-swap-in {
+  0%,
+  44% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  50%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-tiles *,
+  .lp-tiles *::before {
+    animation-delay: -3s !important;
+    animation-play-state: paused !important;
+  }
+}
+@media (max-width: 980px) {
+  .lp {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'head' 'card' 'tiles';
+    padding: 30px 0 34px;
+    row-gap: 26px;
+  }
+  .lp-card {
+    padding: 22px;
+  }
+}
+@media (max-width: 620px) {
+  .lp-tiles {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'tap tap'
+      'week week'
+      'streak deal'
+      'chain chain';
+  }
+  .lp-tap {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    flex-wrap: wrap;
+  }
+  .lp-tap p {
+    flex-basis: 100%;
+  }
+}

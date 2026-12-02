@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
     'ANGIE',
     'TEXBELT',
     'SMS_ENABLED',
+    'WALKY_SIGNUPS',
+    'WALKY_MAX_SIGNUPS_PER_DAY',
   ])
     if (local[key] && !process.env[key]) process.env[key] = local[key];
   return {
