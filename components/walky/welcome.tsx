@@ -33,7 +33,7 @@ export const post = async (path: string, data: unknown, method = 'POST') => {
   return d;
 };
 
-/** Five small looping scenes, one per thing Walky does. Decorative only. */
+/** Six small looping scenes, one per thing Walky does. Decorative only. */
 function Features() {
   return (
     <div className="lp-tiles" aria-hidden="true">
@@ -79,6 +79,22 @@ function Features() {
           </span>
         </div>
         <p>Days in a row</p>
+      </div>
+      <div className="lp-tile lp-route">
+        <svg viewBox="0 0 200 84" className="lp-route-map">
+          <path
+            className="lp-route-ghost"
+            d="M14 70 C40 70 44 46 66 44 C96 41 92 14 124 14 C160 14 186 30 176 52 C168 70 132 72 118 56 C108 44 112 26 124 14"
+          />
+          <path
+            className="lp-route-line"
+            pathLength="100"
+            d="M14 70 C40 70 44 46 66 44 C96 41 92 14 124 14 C160 14 186 30 176 52 C168 70 132 72 118 56 C108 44 112 26 124 14"
+          />
+          <circle className="lp-route-dot" r="6" />
+        </svg>
+        <span className="lp-lap">Lap 1</span>
+        <p>Map a walk. Laps count themselves.</p>
       </div>
       <div className="lp-tile lp-chain">
         <div className="lp-links">

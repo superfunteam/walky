@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Sparkles,
   Flame,
+  Route,
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { dayInZone, summarize, type WalkStatus } from '@/lib/walky/dates';
@@ -31,6 +32,17 @@ import WalkButtonIcon from '@/components/walky/walk-button-icon';
 import Streaker, { RewardCelebration } from '@/components/walky/streaker';
 import { useStreaker } from '@/components/walky/use-streaker';
 import { loadPhysics } from '@/lib/walky/physics';
+import TrackView from '@/components/walky/track-view';
+import {
+  LivePill,
+  LiveSession,
+  ReviewSession,
+} from '@/components/walky/track-session';
+import {
+  useTrackRecorder,
+  useUnits,
+} from '@/components/walky/use-track-recorder';
+import { useTracks } from '@/components/walky/use-tracks';
 const loadPaperChain = () => import('@/components/walky/paper-chain');
 const PaperChain = lazy(loadPaperChain);
 const STARTER_LINKS = 3;
@@ -39,6 +51,18 @@ const EMPTY = () => {
   return summarize([], dayInZone(zone), zone);
 };
 const INVITE_HIDDEN = 'walky-invite-dismissed';
+// Walks recorded on this device but not yet synced belong to one Walky. These
+// keys remember whose they are so they never upload into a different one.
+const TRACK_OWNER = 'walky-track-owner';
+const LOCAL_TRACK_KEYS = ['walky-tracks-pending', 'walky-track-live'];
+function forgetLocalTracks() {
+  try {
+    for (const key of [...LOCAL_TRACK_KEYS, TRACK_OWNER])
+      localStorage.removeItem(key);
+  } catch {
+    /* Storage is optional. */
+  }
+}
 export default function Home() {
   const [status, setStatus] = useState<WalkStatus>(EMPTY),
     [connected, setConnected] = useState(false),
@@ -72,6 +96,36 @@ export default function Home() {
     }
   }, [loading, connected, error]);
   const streaker = useStreaker(connected, status, setStatus, setConnected);
+  const recorder = useTrackRecorder();
+  const disconnect = useCallback(() => setConnected(false), []);
+  // Unsynced walks wait until we know this device is still in the same Walky.
+  const owner = account?.couple.id;
+  const [tracksOwner, setTracksOwner] = useState('');
+  useEffect(() => {
+    if (!owner) return;
+    try {
+      const previous = localStorage.getItem(TRACK_OWNER);
+      if (previous && previous !== owner) {
+        // A different Walky on this device: its walks stay out of this one.
+        forgetLocalTracks();
+        localStorage.setItem(TRACK_OWNER, owner);
+        window.location.reload();
+        return;
+      }
+      localStorage.setItem(TRACK_OWNER, owner);
+    } catch {
+      /* Storage is optional. */
+    }
+    setTracksOwner(owner);
+  }, [owner]);
+  const tracks = useTracks(
+    connected && !!owner && tracksOwner === owner,
+    setStatus,
+    disconnect,
+  );
+  const [units, toggleUnits] = useUnits();
+  const [sessionOpen, setSessionOpen] = useState(true),
+    [savingTrack, setSavingTrack] = useState(false);
   const live = useRef({ status, connected });
   live.current = { status, connected };
   const locked = useRef(false);
@@ -119,7 +173,9 @@ export default function Home() {
     refresh();
     setInviteHidden(localStorage.getItem(INVITE_HIDDEN) || '');
     const saved = localStorage.getItem('walky-view');
-    if (['button', 'calendar', 'chain', 'streaker'].includes(saved || '')) {
+    if (
+      ['button', 'track', 'calendar', 'chain', 'streaker'].includes(saved || '')
+    ) {
       setView(saved!);
       setChainVisited(saved === 'chain');
     }
@@ -149,6 +205,27 @@ export default function Home() {
     const t = setTimeout(() => setToast(''), 4500);
     return () => clearTimeout(t);
   }, [toast]);
+  const sessionVisible =
+    recorder.phase === 'review' ||
+    (sessionOpen &&
+      (recorder.phase === 'recording' || recorder.phase === 'paused'));
+  useEffect(() => {
+    if (!sessionVisible) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [sessionVisible]);
+  const showView = useCallback((v: string) => {
+    setView(v);
+    localStorage.setItem('walky-view', v);
+    if (v === 'chain') setChainVisited(true);
+  }, []);
+  const startWalk = () => {
+    setSessionOpen(true);
+    recorder.start();
+  };
   const change = useCallback(async (date: string, remove = false) => {
     if (!live.current.connected) throw new Error('Start or join a Walky first.');
     if (locked.current) return;
@@ -307,21 +384,20 @@ export default function Home() {
       </header>
       <Tabs
         value={!connected && view === 'streaker' ? 'button' : view}
-        onValueChange={(v) => {
-          setView(String(v));
-          localStorage.setItem('walky-view', String(v));
-          if (v === 'chain') setChainVisited(true);
-        }}
+        onValueChange={(v) => showView(String(v))}
         className="home-tabs"
       >
         <div className="topline">
           <span className="eyebrow">{dateText.toUpperCase()}</span>
           <TabsList
-            className={`view-switch ${connected ? 'has-streaker' : ''}`}
+            className={`view-switch has-track ${connected ? 'has-streaker' : ''}`}
             aria-label="Home view"
           >
             <TabsTrigger value="button">
               <Footprints size={16} /> Button
+            </TabsTrigger>
+            <TabsTrigger value="track">
+              <Route size={16} /> Track
             </TabsTrigger>
             <TabsTrigger value="calendar">
               <CalendarDays size={16} /> Calendar
@@ -406,6 +482,17 @@ export default function Home() {
                 'Your next little tradition starts here.'
               )}
             </p>
+            {recorder.phase === 'idle' && (
+              <button
+                className="track-link"
+                onClick={() => {
+                  showView('track');
+                  startWalk();
+                }}
+              >
+                <Route size={15} /> Or map this walk with GPS
+              </button>
+            )}
             {showInvite && (
               <InviteCard
                 code={account.connectionCode}
@@ -417,6 +504,19 @@ export default function Home() {
               />
             )}
           </section>
+        </TabsContent>
+        <TabsContent value="track" keepMounted>
+          <TrackView
+            active={view === 'track'}
+            recorder={recorder}
+            tracks={tracks}
+            units={units}
+            onUnits={toggleUnits}
+            onStart={startWalk}
+            onOpenSession={() => setSessionOpen(true)}
+            connected={connected}
+            onConnect={() => setSettings(true)}
+          />
         </TabsContent>
         <TabsContent value="calendar" keepMounted>
           <CalendarView
@@ -537,6 +637,60 @@ export default function Home() {
           onClose={streaker.dismissCelebration}
         />
       )}
+      {(recorder.phase === 'recording' || recorder.phase === 'paused') &&
+        (sessionOpen ? (
+          <LiveSession
+            model={recorder}
+            units={units}
+            onUnits={toggleUnits}
+            onMinimize={() => setSessionOpen(false)}
+          />
+        ) : (
+          <LivePill
+            model={recorder}
+            units={units}
+            onOpen={() => setSessionOpen(true)}
+          />
+        ))}
+      {recorder.phase === 'review' && (
+        <ReviewSession
+          model={recorder}
+          units={units}
+          onUnits={toggleUnits}
+          connected={connected}
+          saving={savingTrack}
+          onSave={() => {
+            const encoded = recorder.result?.encoded;
+            if (!encoded || savingTrack) return;
+            setSavingTrack(true);
+            void tracks
+              .save(encoded)
+              .then(({ shared }) => {
+                recorder.clear();
+                setPulse((n) => n + 1);
+                showView('track');
+                navigator.vibrate?.([35, 40, 35]);
+                setToast(
+                  shared
+                    ? 'Walk saved. Today’s link is in.'
+                    : connected
+                      ? 'Saved on this phone. It’ll sync soon.'
+                      : 'Saved on this phone. Connect to share it.',
+                );
+              })
+              .catch((e: unknown) =>
+                setError(
+                  e instanceof Error ? e.message : 'Could not save this walk.',
+                ),
+              )
+              .finally(() => setSavingTrack(false));
+          }}
+          onLogOnly={() => {
+            recorder.clear();
+            if (!status.walkedToday) void change(status.today).catch(() => {});
+          }}
+        />
+      )}
       <footer className="bottomline">
         <span>
           <i />{' '}
@@ -557,8 +711,15 @@ export default function Home() {
           await Promise.all([loadAccount(), refresh()]);
         }}
         onSignedOut={() => {
-          setAccount(null);
-          setConnected(false);
+          // Signing out or deleting also clears walks waiting on this device,
+          // and a fresh page drops any recording still in memory.
+          forgetLocalTracks();
+          try {
+            localStorage.removeItem(SIGNED_IN_HINT);
+          } catch {
+            /* Storage is optional. */
+          }
+          window.location.assign('/');
         }}
       />
       {toast && (

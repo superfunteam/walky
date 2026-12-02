@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { createApi } from '../server/api';
 import { coupleKeys } from '../server/couples';
 import { MemoryStore } from './couples.test';
+import { encodeTrack, newTrackId, TrackRecorder } from '../lib/walky/track';
+import { circle, walk } from './track-sim';
+function mappedWalk(start: number) {
+  const fixes = walk(circle(64, 2), { start, seed: 12 });
+  const rec = new TrackRecorder(start);
+  for (const fix of fixes) rec.addFix(fix);
+  return encodeTrack(
+    rec.finish(newTrackId(start, crypto.randomUUID()), fixes[fixes.length - 1].time),
+  );
+}
 const ORIGIN = 'https://walky.example';
 const LEGACY = 'legacy-household-connection-code-1234567890';
 const call = (
@@ -208,4 +218,53 @@ void test('the original household keeps its reminders note and cannot be deleted
   assert.equal(settings.couple.legacy, true);
   assert.equal((await api(call('/api/couple', 'DELETE', {}, { cookie: LEGACY }))).status, 400);
   assert.equal((await api(call('/api/couple/rotate', 'POST', {}, { cookie: LEGACY }))).status, 400);
+});
+
+void test('mapped walks are private to the couple, exported, and erased on delete', async () => {
+  const store = new MemoryStore(),
+    api = createApi(store, {}, '203.0.113.8');
+  const a = await signup(api);
+  const b = await signup(api, ['Ana', 'Bo']);
+  const track = mappedWalk(Date.now() - 3600_000);
+  const saved = await api(call('/api/tracks', 'POST', track, { cookie: a.code }));
+  assert.equal(saved.status, 201);
+  const mine = await (await api(call('/api/tracks', 'GET', undefined, { cookie: a.code }))).json();
+  assert.equal(mine.tracks.length, 1);
+  assert.equal(mine.totals.count, 1);
+  // The other couple sees nothing, even when they know the walk's id.
+  const theirs = await (await api(call('/api/tracks', 'GET', undefined, { cookie: b.code }))).json();
+  assert.equal(theirs.tracks.length, 0);
+  assert.equal(theirs.totals.count, 0);
+  assert.equal(
+    (await api(call(`/api/tracks/${track.id}`, 'GET', undefined, { cookie: b.code }))).status,
+    404,
+  );
+  assert.equal(
+    (await api(call(`/api/tracks/${track.id}`, 'DELETE', {}, { cookie: b.code }))).status,
+    200,
+  );
+  assert.equal(
+    (await api(call(`/api/tracks/${track.id}`, 'GET', undefined, { cookie: a.code }))).status,
+    200,
+  );
+  // Scoped shortcut keys never see routes.
+  const ka = coupleKeys(a.code);
+  for (const key of [ka.read, ka.log, ka.reward])
+    assert.equal(
+      (await api(call('/api/tracks', 'GET', undefined, { bearer: key }))).status,
+      403,
+    );
+  // Every stored piece of the walk lives inside the couple's own space.
+  for (const key of store.data.keys())
+    if (key.includes('track')) assert.ok(key.startsWith(`c/${a.couple.id}/`), key);
+  const dump = await (await api(call('/api/couple/export', 'GET', undefined, { cookie: a.code }))).json();
+  assert.equal(dump.mappedWalks.length, 1);
+  assert.deepEqual(dump.mappedWalks[0].track.segments, track.segments);
+  assert.equal(
+    (await (await api(call('/api/couple/export', 'GET', undefined, { cookie: b.code }))).json())
+      .mappedWalks.length,
+    0,
+  );
+  await api(call('/api/couple', 'DELETE', {}, { cookie: a.code }));
+  assert.equal([...store.data.keys()].some((k) => k.includes('track')), false);
 });

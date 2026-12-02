@@ -74,11 +74,11 @@ export function sameOrigin(request: Request) {
   if (request.headers.get('Sec-Fetch-Site') === 'cross-site')
     throw new ApiError(403, 'Cross-site request rejected.');
 }
-export async function body(request: Request) {
-  if (Number(request.headers.get('Content-Length')) > 4096)
+export async function body(request: Request, maxBytes = 4096) {
+  if (Number(request.headers.get('Content-Length')) > maxBytes)
     throw new ApiError(413, 'Request too large.');
   const raw = await request.text();
-  if (raw.length > 4096) throw new ApiError(413, 'Request too large.');
+  if (raw.length > maxBytes) throw new ApiError(413, 'Request too large.');
   try {
     const data = JSON.parse(raw);
     if (!data || typeof data !== 'object' || Array.isArray(data))

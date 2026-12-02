@@ -2,7 +2,7 @@
 
 One couple. One daily yes. **https://walky.wims.vc**
 
-Walky is a hosted shared walk tracker for couples: a big button, an editable monthly calendar, an interactive Three.js paper chain, and private Streaker deals, all sharing one count. There is also a small Android app with one-tap home screen widgets. No GPS, distance, individual scores, email addresses, or passwords.
+Walky is a hosted shared walk tracker for couples: a big button, a GPS **Track** view that maps walks and counts laps automatically, an editable monthly calendar, an interactive Three.js paper chain, and private Streaker deals, all sharing one count. There is also a small Android app with one-tap home screen widgets. No distance goals, individual scores, email addresses, or passwords. Location is used only while you choose to map a walk.
 
 ## How a couple starts
 
@@ -27,6 +27,32 @@ GET https://walky.wims.vc/api/log?key=YOUR_LOG_KEY
 Copy the complete URL from **Settings → Advanced → Log today’s walk**. `POST` to the same URL also works. The key is restricted to logging **today**; it cannot delete walks or edit past days. Repeated requests are idempotent. The returned JSON contains `walkedToday`, `streak`, `total`, and the calendar.
 
 This URL deliberately changes state on GET so simple shortcuts and NFC readers can call it. Without the `key`, a signed-in browser can only log from Walky's own pages; other sites cannot trigger it. Anyone opening it, including a link previewer, can log that day's walk. Keep it private and don't paste it into services that prefetch links.
+
+## Track: mapped walks and laps
+
+Open **Track** (or tap **Or map this walk with GPS** under the big button) and choose **Start a walk**. The first walk asks for location permission.
+
+- **Live view:** a full-screen map with your route drawn in orange, a live position dot with its GPS accuracy ring, elapsed time, distance, current pace, and laps. Drag the map to look around; **Follow me** recenters it. Tap distance to switch miles and kilometres; the choice is remembered on that phone.
+- **Laps happen on their own.** Walk a loop and come back past where it began, and that spot becomes the lap line (the little flag). Every pass after that is another lap, with a buzz and a lap card showing its time, distance and whether it was your best. Walking out and back along the same street is not a lap: a loop has to enclose some area, be at least 150 m long, and take you at least 45 m from the line before the next lap can close. Walking to a park, looping it, and walking home counts only the park laps and shows the walk there and back separately. If you stop within a few steps of the line, the last lap still counts.
+- **Pause, finish, keep walking.** Paused time is left out of the walk and its laps. **Finish** shows the summary; **Keep walking** goes back to the same walk. Every lap row in the summary highlights that lap on the map.
+- **Pocket lock** covers the screen in a dark, tap-proof clock. Hold the unlock button for a second to get back.
+- **Saving** shares the map with both phones and checks off that day on the shared calendar (and the chain, streaks and challenges with it). Deleting a map later keeps the day checked.
+- **Offline or not connected:** walks save on the phone first and sync automatically once connected. Recent walks show a route thumbnail, distance, time and laps, with this week, this month and all-time mapped distance on top.
+
+Keep Walky open while you walk. The screen stays awake while recording (Screen Wake Lock in browsers, a native flag in the Android app), because phones pause GPS for sleeping or background web pages. If you do switch apps, the gap is drawn as a straight line and Walky says so. A walk in progress survives a reload or a closed app and comes back paused.
+
+GPS points go through an accuracy gate (worse than ±40 m is ignored), speed-based spike rejection, light Kalman smoothing and a minimum step, so standing still does not add distance. Routes are stored compactly as polyline-encoded points (about 10 bytes each).
+
+The map is a deliberately quiet custom style ("Walky paper": cream land, white streets, sage parks, soft water, faint street names up close) drawn by MapLibre GL with free, keyless [OpenFreeMap](https://openfreemap.org) vector tiles. The map code only loads when a map is shown. Without WebGL, a simple route drawing stands in.
+
+Routes reveal where you walk and live, so they are owner-only: the connection code (cookie or Bearer) is required, and the read, log and reward keys, TRMNL, and MCP cannot see them.
+
+| Method | Route | Action |
+| --- | --- | --- |
+| GET | `/api/tracks` | Latest 60 walk summaries plus week, month and all-time totals. |
+| POST | `/api/tracks` | Save an encoded walk (idempotent by id); also logs that day. |
+| GET | `/api/tracks/{id}` | One walk with its full route. |
+| DELETE | `/api/tracks/{id}` | Remove the map; the calendar day stays. |
 
 ## Status & TRMNL
 
@@ -96,7 +122,8 @@ Download the APK from [GitHub Releases](https://github.com/superfunteam/walky/re
 
 1. Open Walky. It shows the same start screen as the website: start a new Walky, or paste the link your partner sent.
 2. Already using Walky in a browser? Copy your link from **Settings → Invite / add a device** and paste it on the start screen or under **App options → Connection**.
-3. At the bottom, open **App options** and choose **Add small WALK button** (1×1) or **Add large stats widget** (3×2, resizable). Both are also listed in your launcher’s widget picker. **Connection** is in the same menu.
+3. The first mapped walk in **Track** asks for location access. Walky keeps the screen on while recording; use the pocket lock instead of the power button.
+4. At the bottom, open **App options** and choose **Add small WALK button** (1×1) or **Add large stats widget** (3×2, resizable). Both are also listed in your launcher’s widget picker. **Connection** is in the same menu.
 
 The small widget is a solid green button with a white walking icon and **WALK** label. Tap once to log today. Its icon becomes a clock while queued and a check after confirmation. It always logs the current local day when tapped, even if Android has not refreshed yesterday’s checkmark yet; repeated taps count once. The large widget adds your shared current streak, walks this Monday–Sunday week, and total walk days. Tap its wordmark to open the full app. Both widgets update together. Existing large widgets stay in place when upgrading.
 
